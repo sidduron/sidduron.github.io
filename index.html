@@ -1,269 +1,407 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="he" dir="rtl" data-theme="oled">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f2544" />
-  <meta name="description" content="סידורון חכם — אתר ואפליקציית Web של סידור תפילה לכל הנוסחים (עדות המזרח, אשכנז, ספרד, תימני) עם תוספות אוטומטיות ללוח העברי, זמני היום ועורך טקסט מלא." />
-  <meta property="og:title" content="סידורון חכם — כל הנוסחים" />
-  <meta property="og:description" content="סידור מודרני עם עריכה מלאה, תוספות אוטומטיות (יעלה ויבוא, על הניסים, עננו, חורף/קיץ) וזמני היום." />
-  <meta property="og:image" content="assets/icon-512.png" />
+  <meta name="description" content="סידור תפילה חכם ומלא לכל ימות השנה — עדות המזרח, אשכנז, ספרד ותימן. תוספות דינמיות אוטומטיות, עריכה מלאה, ניווט נוח ומצב OLED שחור." />
+  <meta name="theme-color" content="#000000" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="סידור" />
+  <title>סידור תפילה מלא | עדות המזרח, אשכנז, ספרד ותימן</title>
 
-  <title>סידורון חכם — סידור תפילה לכל הנוסחים</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
 
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="assets/favicon.png" />
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
-
-  <!-- גופנים עבריים איכותיים (עם fallback למערכת באופליין) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700;800&family=Noto+Serif+Hebrew:wght@400;600;700&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=David+Libre:wght@400;500;700&family=Frank+Ruhl+Libre:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
-<body data-theme="parchment">
+<body>
+  <!-- סרגל התקדמות קריאה -->
+  <div id="readingProgress" class="reading-progress" aria-hidden="true"></div>
 
-  <!-- כותרת עליונה -->
-  <header class="topbar">
-    <div class="brand">
-      <button id="menuBtn" class="icon-btn mobile-only" aria-label="תפריט תפילות">☰</button>
-      <img src="assets/icon-192.png" alt="סידורון חכם" />
-      <div class="brand-text">
-        <h1>סידורון חכם</h1>
-        <div id="hebrewDateText" class="hebrew-date">טוען תאריך עברי...</div>
-      </div>
+  <!-- כותרת עליונה קבועה -->
+  <header class="app-header">
+    <div class="header-right">
+      <button id="btnMenu" class="icon-btn" aria-label="פתח תפריט ניווט" title="תפריט ותוכן עניינים">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <button id="btnHome" class="brand-btn" title="חזרה למסך הראשי">
+        <img src="./icons/favicon-64.png" alt="סמל הסידור" class="brand-logo" />
+        <div class="brand-text">
+          <span id="headerTitle" class="brand-title">סידור תפילה</span>
+          <span id="headerSubtitle" class="brand-sub">עדות המזרח</span>
+        </div>
+      </button>
     </div>
 
-    <div class="topbar-actions">
-      <select id="nusachSelect" class="nusach-select" aria-label="בחירת נוסח תפילה"></select>
-      <button id="fontDecBtn" class="icon-btn" title="הקטן גופן">א-</button>
-      <button id="fontIncBtn" class="icon-btn" title="הגדל גופן">א+</button>
-      <button id="zmanimBtn" class="icon-btn" title="זמני היום">🕰 זמנים</button>
-      <button id="settingsBtn" class="icon-btn primary" title="עיצוב והגדרות">⚙ עיצוב</button>
-      <button id="installPwaBtn" class="icon-btn" style="display:none;" title="התקן כאפליקציה">⬇ התקנה</button>
+    <div class="header-actions">
+      <button id="btnFontMinus" class="icon-btn text-btn" aria-label="הקטן גופן" title="הקטן גופן">א-</button>
+      <button id="btnFontPlus" class="icon-btn text-btn" aria-label="הגדל גופן" title="הגדל גופן">א+</button>
+      <button id="btnToggleNikud" class="icon-btn text-btn" aria-label="הצג או הסתר ניקוד" title="ניקוד">אַ</button>
+      <button id="btnEditMode" class="icon-btn" aria-label="מצב עריכה" title="מצב עריכת נוסח">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+      <button id="btnSettings" class="icon-btn" aria-label="הגדרות ועיצוב" title="הגדרות, נוסח, מיקום ועיצוב">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </div>
   </header>
 
-  <!-- סרגל תוספות היום -->
-  <div id="statusStrip" class="status-strip" aria-label="תוספות הלכתיות פעילות להיום"></div>
-
-  <button id="exitFocusBtn" class="icon-btn focus-exit-btn">✕ צא ממצב קריאה</button>
-
-  <!-- מבנה ראשי -->
-  <div class="app-shell">
-    <!-- תפריט סדר היום -->
-    <aside id="sidebar" class="sidebar" aria-label="סדר היום">
-      <div class="search-box">
-        <input id="searchInput" type="search" placeholder="חיפוש תפילה (למשל: עמידה, שמע)..." />
+  <!-- מגירת ניווט צדדית -->
+  <div id="drawerBackdrop" class="backdrop hidden"></div>
+  <aside id="sideDrawer" class="drawer" aria-label="תפריט תפילות וניווט">
+    <div class="drawer-header">
+      <div class="drawer-brand">
+        <img src="./icons/favicon-64.png" alt="" class="brand-logo" />
+        <div>
+          <strong>סידור תפילה</strong>
+          <small id="drawerDateLabel"></small>
+        </div>
       </div>
+      <button id="btnCloseDrawer" class="icon-btn" aria-label="סגור תפריט">✕</button>
+    </div>
+    <div class="drawer-search">
+      <input type="search" id="drawerSearchInput" placeholder="חיפוש תפילה או קטע..." aria-label="חיפוש תפילה" />
+    </div>
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" data-tab="prayers">סדר היום</button>
+      <button class="drawer-tab" data-tab="toc">חלקי התפילה</button>
+      <button class="drawer-tab" data-tab="custom">תפילות שלי</button>
+    </div>
+    <div id="drawerContent" class="drawer-body"></div>
+  </aside>
 
-      <div id="sidebarList"></div>
-
-      <div class="sidebar-footer">
-        <button id="newCustomBtn" class="icon-btn">+ הוסף תפילה אישית</button>
-        <button id="focusBtn" class="icon-btn">⛶ מצב קריאה מרוכז</button>
-        <button id="printBtn" class="icon-btn">🖨 הדפסת התפילה</button>
-      </div>
-    </aside>
-
-    <!-- אזור הקריאה -->
-    <main class="reader-container">
-      <article class="reader-card">
-        <div class="reader-header">
-          <div class="reader-title-group">
-            <h2 id="readerTitle">תפילת עמידה</h2>
-            <p id="readerSubtitle"></p>
+  <!-- אזור התוכן הראשי -->
+  <main id="appMain" class="app-main">
+    <!-- מסך הבית -->
+    <section id="homeView" class="view">
+      <div class="hero-card">
+        <div class="hero-top">
+          <div>
+            <div id="homeHebrewDate" class="hebrew-date">טוען תאריך עברי...</div>
+            <div id="homeGregDate" class="greg-date"></div>
           </div>
-          <div class="reader-toolbar">
-            <button id="bookmarkBtn" class="icon-btn">☆ סימניה</button>
-            <button id="editBtn" class="icon-btn">✎ ערוך</button>
+          <button id="btnQuickNusach" class="pill-btn" title="לחץ להחלפת נוסח מהירה">עדות המזרח</button>
+        </div>
+        <div id="activeInsertionsBar" class="insertions-bar" aria-label="תוספות פעילות להיום"></div>
+        <div class="location-bar">
+          <span id="locationLabel" class="location-text">📍 קדומים, שומרון</span>
+          <button id="btnDetectGps" class="link-btn">עדכן GPS</button>
+        </div>
+        <div id="zmanimStrip" class="zmanim-strip" aria-label="זמני היום"></div>
+      </div>
+
+      <div class="home-toolbar">
+        <div class="search-box">
+          <input type="search" id="homeSearchInput" placeholder="חפש תפילה, ברכה או מזמור..." aria-label="חיפוש מהיר" />
+        </div>
+        <button id="btnOpenNames" class="secondary-btn">שמות לתפילה</button>
+        <button id="btnNewCustomPrayer" class="secondary-btn">+ תפילה אישית</button>
+      </div>
+
+      <h2 class="section-heading">סדר התפילות היומי</h2>
+      <div id="prayerGrid" class="prayer-grid"></div>
+
+      <div id="customPrayersSection" class="custom-section hidden">
+        <h2 class="section-heading">התפילות האישיות שלי</h2>
+        <div id="customPrayerGrid" class="prayer-grid"></div>
+      </div>
+
+      <footer class="app-footer">
+        <p>נערך ונבנה לנוחות מרבית · תואם PWA ועובד גם ללא אינטרנט</p>
+        <p class="footer-note">הנוסחים מבוססים על מסורות עדות המזרח (כוונת הלב), ספרד (רינת ישראל), אשכנז ותימן (בלדי).</p>
+      </footer>
+    </section>
+
+    <!-- מסך תצוגת תפילה -->
+    <section id="prayerView" class="view hidden">
+      <div id="sectionQuickNav" class="quick-nav" aria-label="ניווט מהיר בין חלקי התפילה"></div>
+
+      <div id="editBanner" class="edit-banner hidden">
+        <span>מצב עריכה פעיל — לחץ על "ערוך" בכל קטע כדי לערוך את הנוסח ולשמור במכשיר.</span>
+        <button id="btnExitEdit" class="pill-btn small">סיום עריכה</button>
+      </div>
+
+      <div id="prayerHeaderMeta" class="prayer-meta-card"></div>
+
+      <article id="prayerContent" class="prayer-content" aria-live="polite"></article>
+
+      <div class="prayer-nav-footer">
+        <button id="btnPrevPrayer" class="nav-prayer-btn"></button>
+        <button id="btnBackHomeBottom" class="secondary-btn">מסך ראשי</button>
+        <button id="btnNextPrayer" class="nav-prayer-btn"></button>
+      </div>
+    </section>
+  </main>
+
+  <!-- סרגל צף נוח בתוך תפילה -->
+  <div id="floatingToolbar" class="floating-toolbar hidden" role="toolbar" aria-label="כלי נוחות לקריאה">
+    <button id="btnAutoScroll" class="tool-btn" title="גלילה אוטומטית">
+      <span id="autoScrollIcon">▶</span>
+      <small>גלילה</small>
+    </button>
+    <input type="range" id="scrollSpeed" class="speed-slider hidden" min="1" max="10" value="3" aria-label="מהירות גלילה" />
+    <button id="btnWakeLock" class="tool-btn" title="השאר מסך דולק">
+      <span>☀</span>
+      <small>מסך</small>
+    </button>
+    <button id="btnSearchInPrayer" class="tool-btn" title="חיפוש בתוך התפילה">
+      <span>⌕</span>
+      <small>חיפוש</small>
+    </button>
+    <button id="btnScrollTop" class="tool-btn" title="חזרה לראש העמוד">
+      <span>↑</span>
+      <small>למעלה</small>
+    </button>
+  </div>
+
+  <!-- חלון חיפוש פנימי בתפילה -->
+  <div id="inPrayerSearch" class="in-prayer-search hidden">
+    <input type="search" id="inPrayerSearchInput" placeholder="חפש מילה בתוך התפילה..." />
+    <span id="inPrayerSearchCount" class="search-count"></span>
+    <button id="btnCloseInPrayerSearch" class="icon-btn" aria-label="סגור חיפוש">✕</button>
+  </div>
+
+  <!-- מודאל הגדרות ועיצוב -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settingsTitle">הגדרות, נוסח ועיצוב</h2>
+        <button id="btnCloseSettings" class="icon-btn" aria-label="סגור">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label class="setting-label">נוסח התפילה (ברירת מחדל: עדות המזרח)</label>
+          <div class="segmented-grid" id="nusachSelector">
+            <button data-nusach="edot" class="seg-btn active">עדות המזרח</button>
+            <button data-nusach="ashkenaz" class="seg-btn">אשכנז</button>
+            <button data-nusach="sfard" class="seg-btn">ספרד</button>
+            <button data-nusach="teman" class="seg-btn">תימן (בלדי)</button>
           </div>
         </div>
 
-        <div id="prayerBody" class="prayer-body"></div>
-
-        <div id="sefariaBanner" class="sefaria-banner">
-          <span id="sefariaStatusText">ניתן לטעון את הטקסט המלא והמנוקד מהמאגר הפתוח (Sefaria)</span>
-          <button id="loadSefariaBtn" class="icon-btn primary">⬇ טען טקסט מלא</button>
+        <div class="setting-group">
+          <label class="setting-label">ערכת נושא (ברירת מחדל: OLED שחור)</label>
+          <div class="theme-grid" id="themeSelector">
+            <button data-theme="oled" class="theme-swatch active" style="--sw-bg:#000000;--sw-fg:#f5f0e6">OLED שחור</button>
+            <button data-theme="dark" class="theme-swatch" style="--sw-bg:#14171c;--sw-fg:#eef1f5">כהה חם</button>
+            <button data-theme="sepia" class="theme-swatch" style="--sw-bg:#f4ecd8;--sw-fg:#2c2214">קלף ספר</button>
+            <button data-theme="light" class="theme-swatch" style="--sw-bg:#ffffff;--sw-fg:#15181c">לבן נקי</button>
+            <button data-theme="navy" class="theme-swatch" style="--sw-bg:#0b132b;--sw-fg:#edf2f7">כחול לילה</button>
+          </div>
         </div>
-      </article>
 
-      <nav class="reader-nav-footer" aria-label="ניווט בין תפילות">
-        <button id="prevPrayerBtn" class="icon-btn"></button>
-        <button id="nextPrayerBtn" class="icon-btn"></button>
-      </nav>
-    </main>
-  </div>
+        <div class="setting-group">
+          <label class="setting-label">צבע הדגשה</label>
+          <div class="accent-row" id="accentSelector">
+            <button data-accent="#e5be5f" class="accent-dot active" style="background:#e5be5f" aria-label="זהב"></button>
+            <button data-accent="#60a5fa" class="accent-dot" style="background:#60a5fa" aria-label="כחול"></button>
+            <button data-accent="#4ade80" class="accent-dot" style="background:#4ade80" aria-label="ירוק"></button>
+            <button data-accent="#f472b6" class="accent-dot" style="background:#f472b6" aria-label="ורוד"></button>
+            <button data-accent="#fb923c" class="accent-dot" style="background:#fb923c" aria-label="ענבר"></button>
+            <button data-accent="#c084fc" class="accent-dot" style="background:#c084fc" aria-label="סגול"></button>
+          </div>
+        </div>
 
-  <!-- חלונית עורך תפילה -->
-  <div id="editorModal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
-    <div class="modal">
-      <div class="modal-header">
-        <h3 id="editorTitle">עריכת תפילה</h3>
-        <button class="icon-btn" data-close="editorModal">✕</button>
-      </div>
-      <div class="control-group">
-        <label>הוסף תגית תוספת דינמית (תתחלף אוטומטית לפי הלוח העברי):</label>
-        <div class="token-chips">
-          <span class="token-chip" data-token="{{YAALEH_VEYAVO}}">יעלה ויבוא</span>
-          <span class="token-chip" data-token="{{AL_HANISIM}}">על הניסים</span>
-          <span class="token-chip" data-token="{{FAST_ANENU}}">עננו (צום)</span>
-          <span class="token-chip" data-token="{{SEASON_WIND_DEW}}">משיב הרוח / טל</span>
-          <span class="token-chip" data-token="{{SEASON_RAIN}}">ברך עלינו / ברכנו</span>
-          <span class="token-chip" data-token="{{OMER_BLOCK}}">ספירת העומר</span>
-          <span class="token-chip" data-token="{{SHIR_SHEL_YOM}}">שיר של יום</span>
+        <div class="setting-group two-col">
+          <div>
+            <label class="setting-label" for="fontFamilySelect">גופן</label>
+            <select id="fontFamilySelect" class="form-select">
+              <option value="'Frank Ruhl Libre', 'David Libre', serif">פרנק רוהל (ספרי מסורת)</option>
+              <option value="'David Libre', serif">דוד חופשי (קלאסי)</option>
+              <option value="'Assistant', sans-serif">אסיסטנט (נקי ומודרני)</option>
+              <option value="'Heebo', sans-serif">היבו (קריא במיוחד)</option>
+            </select>
+          </div>
+          <div>
+            <label class="setting-label" for="contentWidthSelect">רוחב קריאה</label>
+            <select id="contentWidthSelect" class="form-select">
+              <option value="680px">צר (ממוקד)</option>
+              <option value="820px">רגיל (מומלץ)</option>
+              <option value="1040px">רחב</option>
+              <option value="100%">מסך מלא</option>
+            </select>
+          </div>
         </div>
-        <textarea id="editorTextarea"></textarea>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;">
-        <div style="display:flex;gap:8px;">
-          <button id="saveEditorBtn" class="icon-btn primary">💾 שמור שינויים</button>
-          <button id="resetEditorBtn" class="icon-btn">↺ אפס לברירת מחדל</button>
+
+        <div class="setting-group">
+          <label class="setting-label">גודל גופן: <strong id="fontSizeVal">24px</strong></label>
+          <input type="range" id="fontSizeRange" min="16" max="44" value="24" class="full-range" />
         </div>
-        <button id="deleteCustomBtn" class="icon-btn" style="color:var(--danger);display:none;">🗑 מחק תפילה</button>
+
+        <div class="setting-group">
+          <label class="setting-label">גובה שורה: <strong id="lineHeightVal">1.85</strong></label>
+          <input type="range" id="lineHeightRange" min="1.3" max="2.6" step="0.05" value="1.85" class="full-range" />
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">מרווח בין אותיות: <strong id="letterSpacingVal">0px</strong></label>
+          <input type="range" id="letterSpacingRange" min="0" max="2" step="0.1" value="0" class="full-range" />
+        </div>
+
+        <div class="setting-group toggle-list">
+          <label class="toggle-row">
+            <span>הצג ניקוד</span>
+            <input type="checkbox" id="chkNikud" checked />
+          </label>
+          <label class="toggle-row">
+            <span>הצג הנחיות והלכות (בסוגריים / הערות)</span>
+            <input type="checkbox" id="chkInstructions" checked />
+          </label>
+          <label class="toggle-row">
+            <span>הדגש תוספות עונתיות (יעלה ויבוא, על הניסים וכד')</span>
+            <input type="checkbox" id="chkHighlightInsertions" checked />
+          </label>
+          <label class="toggle-row">
+            <span>שמירה אוטומטית על מסך דולק בזמן תפילה</span>
+            <input type="checkbox" id="chkAutoWakeLock" />
+          </label>
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">מיקום לחישוב זמני היום</label>
+          <div class="location-controls">
+            <button id="btnSettingsGps" class="secondary-btn">📍 זיהוי GPS</button>
+            <button id="btnResetKedumim" class="secondary-btn">קדומים, שומרון</button>
+            <select id="cityPresetSelect" class="form-select">
+              <option value="">בחר יישוב / עיר...</option>
+              <option value="32.2121,35.1575,קדומים, שומרון,417">קדומים, שומרון</option>
+              <option value="31.7683,35.2137,ירושלים,754">ירושלים</option>
+              <option value="32.0853,34.7818,תל אביב-יפו,5">תל אביב-יפו</option>
+              <option value="32.0840,34.8878,פתח תקווה,50">פתח תקווה</option>
+              <option value="32.7940,34.9896,חיפה,200">חיפה</option>
+              <option value="31.2530,34.7915,באר שבע,280">באר שבע</option>
+              <option value="32.9646,35.4960,צפת,850">צפת</option>
+              <option value="32.1046,35.1820,אריאל, שומרון,580">אריאל, שומרון</option>
+              <option value="31.9022,35.2072,בית אל,870">בית אל</option>
+            </select>
+          </div>
+          <small id="settingsLocationInfo" class="muted-note"></small>
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">סימולטור תאריך (לבדיקת תוספות כל השנה)</label>
+          <div class="sim-row">
+            <input type="date" id="dateOverrideInput" class="form-input" />
+            <button id="btnResetToday" class="secondary-btn">היום</button>
+          </div>
+          <div class="sim-presets">
+            <button class="chip-btn" data-sim-date="2026-12-06">חנוכה</button>
+            <button class="chip-btn" data-sim-date="2027-03-23">פורים</button>
+            <button class="chip-btn" data-sim-date="2026-09-17">עשי"ת</button>
+            <button class="chip-btn" data-sim-date="2026-11-11">ראש חודש</button>
+            <button class="chip-btn" data-sim-date="2027-08-12">ט' באב</button>
+            <button class="chip-btn" data-sim-date="2027-04-25">ספירת העומר</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">גיבוי, שחזור ואיפוס</label>
+          <div class="backup-row">
+            <button id="btnExportBackup" class="secondary-btn">ייצוא גיבוי JSON</button>
+            <label class="secondary-btn file-label">
+              ייבוא גיבוי
+              <input type="file" id="importBackupInput" accept="application/json" hidden />
+            </label>
+            <button id="btnResetAll" class="danger-btn">איפוס מלא</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- חלונית תפילה אישית חדשה -->
-  <div id="customModal" class="overlay" role="dialog" aria-modal="true">
-    <div class="modal">
+  <!-- מודאל עריכת קטע -->
+  <div id="editorModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+    <div class="modal-card modal-lg">
       <div class="modal-header">
-        <h3>הוספת תפילה / יהי רצון אישי</h3>
-        <button class="icon-btn" data-close="customModal">✕</button>
+        <h2 id="editorTitle">עריכת קטע תפילה</h2>
+        <button id="btnCloseEditor" class="icon-btn" aria-label="סגור">✕</button>
       </div>
-      <div class="control-group">
-        <label for="customTitleInput">שם התפילה</label>
-        <input id="customTitleInput" type="text" placeholder="למשל: תפילה לרפואה / יהי רצון לפרנסה" />
-      </div>
-      <div class="control-group">
-        <label for="customTextInput">נוסח התפילה</label>
-        <textarea id="customTextInput" placeholder="כתוב או הדבק כאן את נוסח התפילה..."></textarea>
-      </div>
-      <button id="saveCustomBtn" class="icon-btn primary">+ הוסף לסידור</button>
-    </div>
-  </div>
-
-  <!-- חלונית זמני היום -->
-  <div id="zmanimModal" class="overlay" role="dialog" aria-modal="true">
-    <div class="modal">
-      <div class="modal-header">
-        <h3>זמני היום להיום</h3>
-        <button class="icon-btn" data-close="zmanimModal">✕</button>
-      </div>
-      <div class="control-group">
-        <label for="zmanimCitySelect">בחירת עיר לחישוב זמני השמש</label>
-        <select id="zmanimCitySelect"></select>
-      </div>
-      <div id="zmanimGrid" class="zmanim-grid"></div>
-      <p style="margin-top:12px;font-size:0.78rem;color:var(--text-muted);">
-        * הזמנים מחושבים מקומית במכשיר לפי אלגוריתם שמש (NOAA) ועשויים לסטות ב-1–2 דקות מלוחות מקומיים.
-      </p>
-    </div>
-  </div>
-
-  <!-- חלונית עיצוב, נוחות והלכה -->
-  <div id="settingsModal" class="overlay" role="dialog" aria-modal="true">
-    <div class="modal">
-      <div class="modal-header">
-        <h3>עיצוב, נוחות והגדרות לוח עברי</h3>
-        <button class="icon-btn" data-close="settingsModal">✕</button>
-      </div>
-
-      <div class="control-group">
-        <label>ערכת צבע</label>
-        <div class="theme-swatches">
-          <button class="swatch" data-set-theme="parchment">קלף</button>
-          <button class="swatch" data-set-theme="sepia">ספיה</button>
-          <button class="swatch" data-set-theme="dark">לילה</button>
-          <button class="swatch" data-set-theme="oled">OLED</button>
-          <button class="swatch" data-set-theme="royal">מלכותי</button>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label class="setting-label" for="editSectionTitle">כותרת הקטע</label>
+          <input type="text" id="editSectionTitle" class="form-input" />
         </div>
-      </div>
-
-      <div class="control-grid">
-        <div class="control-group">
-          <label for="fontSelect">גופן תפילה</label>
-          <select id="fontSelect">
-            <option value="'Frank Ruhl Libre', serif">Frank Ruhl Libre (קלאסי)</option>
-            <option value="'David Libre', serif">David Libre (דוד)</option>
-            <option value="'Noto Serif Hebrew', serif">Noto Serif Hebrew</option>
-            <option value="'Heebo', sans-serif">Heebo (מודרני)</option>
-            <option value="'Assistant', sans-serif">Assistant (נקי)</option>
-            <option value="'Rubik', sans-serif">Rubik (עגול)</option>
-          </select>
+        <div class="setting-group">
+          <label class="setting-label" for="editSectionInstruction">הנחיה / כוונה (אופציונלי)</label>
+          <input type="text" id="editSectionInstruction" class="form-input" />
         </div>
-        <div class="control-group">
-          <label for="purimModeSelect">מנהג פורים</label>
-          <select id="purimModeSelect">
-            <option value="prazim">פרזים (י״ד אדר)</option>
-            <option value="mukafim">מוקפין / ירושלים (ט״ו אדר)</option>
-            <option value="both">שניהם (י״ד וט״ו)</option>
-          </select>
+        <div class="setting-group">
+          <label class="setting-label" for="editSectionText">טקסט התפילה (תומך בתגיות דינמיות כמו {{YAALEH_VEYAVO}}, {{REFUAH_NAMES}})</label>
+          <textarea id="editSectionText" class="editor-textarea" rows="12"></textarea>
         </div>
-      </div>
-
-      <div class="control-group">
-        <label>גודל גופן: <span id="fontSizeVal">24px</span></label>
-        <input id="fontSizeRange" type="range" min="15" max="44" step="1" />
-      </div>
-      <div class="control-group">
-        <label>גובה שורה: <span id="lineHeightVal">1.95</span></label>
-        <input id="lineHeightRange" type="range" min="1.35" max="2.6" step="0.05" />
-      </div>
-      <div class="control-group">
-        <label>רוחב אזור הקריאה: <span id="readingWidthVal">780px</span></label>
-        <input id="readingWidthRange" type="range" min="480" max="1100" step="20" />
-      </div>
-
-      <div class="control-group">
-        <label for="overrideDaySelect">תצוגה מקדימה של יום מיוחד (בדיקת תוספות)</label>
-        <select id="overrideDaySelect">
-          <option value="auto">אוטומטי לפי התאריך העברי היום</option>
-          <option value="rosh_chodesh">ראש חודש (יעלה ויבוא + ללא תחנון)</option>
-          <option value="fast">יום צום (עננו)</option>
-          <option value="chanukah">חנוכה (על הניסים + ללא תחנון)</option>
-          <option value="purim">פורים (על הניסים + ללא תחנון)</option>
-          <option value="teshuva">עשרת ימי תשובה (זכרנו / המלך הקדוש)</option>
-          <option value="pesach_ch">חול המועד פסח (יעלה ויבוא)</option>
-          <option value="sukkot_ch">חול המועד סוכות (יעלה ויבוא)</option>
-          <option value="winter">עונת החורף (משיב הרוח + טל ומטר)</option>
-          <option value="summer">עונת הקיץ (מוריד הטל + ברכנו)</option>
-        </select>
-      </div>
-
-      <div class="toggle-row">
-        <span>הצג ניקוד</span>
-        <input id="toggleNikud" type="checkbox" />
-      </div>
-      <div class="toggle-row">
-        <span>הדגש תוספות עונתיות בצבע</span>
-        <input id="toggleHighlight" type="checkbox" />
-      </div>
-      <div class="toggle-row">
-        <span>החלף תאריך עברי בשקיעה (כמו תפילון)</span>
-        <input id="toggleSunset" type="checkbox" />
-      </div>
-      <div class="toggle-row">
-        <span>שמור מסך דלוק בזמן התפילה (Wake Lock)</span>
-        <input id="toggleWakeLock" type="checkbox" />
-      </div>
-
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;">
-        <button id="exportBtn" class="icon-btn">⬇ ייצוא גיבוי (JSON)</button>
-        <label class="icon-btn" style="cursor:pointer;">
-          ⬆ שחזור גיבוי (JSON)
-          <input id="importInput" type="file" accept=".json" style="display:none;" />
-        </label>
+        <div class="editor-actions">
+          <button id="btnSaveSectionEdit" class="primary-btn">שמור שינויים</button>
+          <button id="btnRestoreSectionOriginal" class="secondary-btn">שחזר נוסח מקורי</button>
+          <button id="btnCancelEdit" class="secondary-btn">ביטול</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- מודאל שמות לתפילה -->
+  <div id="namesModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="namesTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="namesTitle">שמות אישיים לתפילה</h2>
+        <button id="btnCloseNames" class="icon-btn" aria-label="סגור">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-note">השמות יופיעו אוטומטית בברכת "רפאנו", בתפילות אישיות ובהוספות שנוצרו עם התגיות המתאימות.</p>
+        <div class="setting-group">
+          <label class="setting-label" for="refuahNamesInput">שמות לרפואה שלמה (שם אחד בכל שורה)</label>
+          <textarea id="refuahNamesInput" class="form-textarea" rows="4" placeholder="לדוגמה: פלוני בן פלונית"></textarea>
+        </div>
+        <div class="setting-group">
+          <label class="setting-label" for="nishmatNamesInput">שמות לעילוי נשמת (שם אחד בכל שורה)</label>
+          <textarea id="nishmatNamesInput" class="form-textarea" rows="4" placeholder="לדוגמה: פלוני בן פלוני ז&quot;ל"></textarea>
+        </div>
+        <div class="editor-actions">
+          <button id="btnSaveNames" class="primary-btn">שמור שמות</button>
+          <button id="btnCancelNames" class="secondary-btn">סגור</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-  <script src="js/calendar-engine.js"></script>
-  <script src="js/prayers-data.js"></script>
-  <script src="js/app.js"></script>
+  <!-- מודאל תפילה אישית חדשה -->
+  <div id="customPrayerModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="customPrayerModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="customPrayerModalTitle">הוספת תפילה / מזמור אישי</h2>
+        <button id="btnCloseCustomModal" class="icon-btn" aria-label="סגור">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label class="setting-label" for="customPrayerTitle">שם התפילה</label>
+          <input type="text" id="customPrayerTitle" class="form-input" placeholder="למשל: פרק תהילים אישי / יהי רצון" />
+        </div>
+        <div class="setting-group">
+          <label class="setting-label" for="customPrayerDesc">תיאור קצר</label>
+          <input type="text" id="customPrayerDesc" class="form-input" placeholder="למשל: לזמן מיוחד / להצלחה" />
+        </div>
+        <div class="setting-group">
+          <label class="setting-label" for="customPrayerText">נוסח התפילה</label>
+          <textarea id="customPrayerText" class="editor-textarea" rows="8" placeholder="הדבק או כתוב את נוסח התפילה כאן..."></textarea>
+        </div>
+        <div class="editor-actions">
+          <button id="btnSaveCustomPrayer" class="primary-btn">הוסף לסידור</button>
+          <button id="btnCancelCustomPrayer" class="secondary-btn">ביטול</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- התראה קטנה -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./js/calendar.js"></script>
+  <script src="./js/prayers-data.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>

@@ -1457,7 +1457,7 @@ body.app-bold .prayer-text { font-weight: 700; }
 @media (max-width: 480px) { .speed-slider { width: 130px; } }
 
 /* ===== התאמת מובייל מלאה — שום דבר לא נחתך ===== */
-html, body { overflow-x: hidden; max-width: 100%; }
+html, body { overflow-x: clip; max-width: 100%; }
 img, select, input, textarea { max-width: 100%; }
 @media (max-width: 640px) {
   .app-header { padding-inline: 4px; gap: 2px; }
@@ -1626,3 +1626,19 @@ img, select, input, textarea { max-width: 100%; }
 [data-theme="light"] .inline-insertion.kind-torah, [data-theme="sepia"] .inline-insertion.kind-torah { --ev: #0369a1; }
 [data-theme="light"] .inline-insertion.kind-omer, [data-theme="sepia"] .inline-insertion.kind-omer { --ev: #4d7c0f; }
 [data-theme="light"] .inline-insertion.kind-levana, [data-theme="sepia"] .inline-insertion.kind-levana { --ev: #4338ca; }
+
+/* סרגל ניווט חכם: נעלם בגלילה למטה, חוזר בגלילה למעלה */
+.reader-bar {
+  transition: transform .25s ease, opacity .25s ease;
+  will-change: transform;
+}
+.reader-bar.bar-hidden {
+  transform: translateY(calc(-100% - var(--header-h) - 8px));
+  opacity: 0; pointer-events: none;
+}
+.install-app-btn {
+  display: block; margin: 12px auto 4px; min-height: 52px; padding: 10px 22px;
+  border-radius: 999px; border: 2px solid var(--accent); background: var(--accent);
+  color: #111; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer;
+}
+.install-app-btn.hidden { display: none; }

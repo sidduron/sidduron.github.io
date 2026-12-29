@@ -545,19 +545,54 @@
       ['ירושלים', 31.7767, 35.2345], ['תל אביב', 32.0853, 34.7818],
       ['חיפה', 32.7940, 34.9896], ['באר שבע', 31.2518, 34.7913]
     ];
-    const shabbatCard = (title, candleFor, havDeg, links, note) => {
+    // חישוב שמש מדויק (NOAA) לזמני שבת — מכויל מול הידברות ועלון משכן שילה
+    const preciseSun = (dateStr, lat, lon, zenith) => {
+      const d = new Date(dateStr + 'T12:00:00Z');
+      const jd = d.getTime() / 86400000 + 2440587.5;
+      const T = (jd - 2451545.0) / 36525;
+      const rad = Math.PI / 180;
+      const L0 = ((280.46646 + T * (36000.76983 + 0.0003032 * T)) % 360 + 360) % 360;
+      const M = 357.52911 + T * (35999.05029 - 0.0001537 * T);
+      const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+      const Mr = M * rad;
+      const C = (1.914602 - T * (0.004817 + 0.000014 * T)) * Math.sin(Mr) +
+        (0.019993 - 0.000101 * T) * Math.sin(2 * Mr) + 0.000289 * Math.sin(3 * Mr);
+      const lam = L0 + C - 0.00569 - 0.00478 * Math.sin((125.04 - 1934.136 * T) * rad);
+      const eps0 = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60;
+      const eps = eps0 + 0.00256 * Math.cos((125.04 - 1934.136 * T) * rad);
+      const decl = Math.asin(Math.sin(eps * rad) * Math.sin(lam * rad)) / rad;
+      const varY = Math.tan(eps / 2 * rad) ** 2;
+      const eqtime = 4 / rad * (varY * Math.sin(2 * L0 * rad) - 2 * e * Math.sin(Mr) +
+        4 * e * varY * Math.sin(Mr) * Math.cos(2 * L0 * rad) -
+        0.5 * varY * varY * Math.sin(4 * L0 * rad) - 1.25 * e * e * Math.sin(2 * Mr));
+      const cosH = (Math.cos(zenith * rad) - Math.sin(lat * rad) * Math.sin(decl * rad)) /
+        (Math.cos(lat * rad) * Math.cos(decl * rad));
+      const H = Math.acos(Math.max(-1, Math.min(1, cosH))) / rad;
+      return 720 - 4 * lon - eqtime + 4 * H + 120; // דקות שעון ישראל (חורף); בקיץ +60 נוסף בחישוב התאריך
+    };
+    const fmtMin = (m, summer, ceil) => {
+      const total = (ceil ? Math.ceil : Math.round)(m + (summer ? 60 : 0));
+      return String(Math.floor(total / 60) % 24).padStart(2, '0') + ':' +
+        String(total % 60).padStart(2, '0');
+    };
+    const isSummer = (dateStr) => {
+      const h = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hour: 'numeric', hour12: false })
+        .format(new Date(dateStr + 'T12:00:00Z'));
+      return parseInt(h, 10) >= 15;
+    };
+    const shabbatCard = (title, candleFor, havDeg, rtDeg, links, note) => {
+      const base = SiddurCalendar.getShabbatTimes(currentDate(),
+        { name: 'ירושלים', lat: 31.7767, lon: 35.2345, elev: 0, tz: 'Asia/Jerusalem' }, {});
       const rows = shabbatCities.map(([name, lat, lon]) => {
-        const loc = { name, lat, lon, elev: 0, tz: 'Asia/Jerusalem' };
-        const t = SiddurCalendar.getShabbatTimes(currentDate(), loc,
-          { candleMinutes: candleFor(name), havdalahDegrees: havDeg });
-        const sat = new Date(t.shabbatDate + 'T12:00:00Z');
-        const rt = SiddurCalendar.zmanimMap(sat, loc).tzais72;
-        return '<tr><th>' + esc(name) + '</th><td>' + esc(t.candleLighting) + '</td><td>' +
-          esc(t.havdalah) + '</td><td>' + esc(rt ? rt.time : '—') + '</td></tr>';
+        const entry = preciseSun(base.fridayDate, lat, lon, 90.833) - candleFor(name);
+        const exit = preciseSun(base.shabbatDate, lat, lon, 90 + havDeg);
+        const rt = preciseSun(base.shabbatDate, lat, lon, 90 + rtDeg);
+        return '<tr><th>' + esc(name) + '</th><td>' + fmtMin(entry, isSummer(base.fridayDate)) +
+          '</td><td>' + fmtMin(exit, isSummer(base.shabbatDate), true) +
+          '</td><td>' + fmtMin(rt, isSummer(base.shabbatDate)) + '</td></tr>';
       }).join('');
-      const jer40 = SiddurCalendar.getShabbatTimes(currentDate(),
-        { name: 'ירושלים', lat: 31.7767, lon: 35.2345, elev: 0, tz: 'Asia/Jerusalem' },
-        { candleMinutes: 40, havdalahDegrees: havDeg }).candleLighting;
+      const jer40 = fmtMin(preciseSun(base.fridayDate, 31.7767, 35.2345, 90.833) - 40,
+        isSummer(base.fridayDate));
       return '<article class="shabbat-card"><h3>' + esc(title) + '</h3>' +
         '<table class="shabbat-table"><thead><tr><th>עיר</th><th>כניסה</th><th>יציאה</th><th>רבנו תם</th></tr></thead>' +
         '<tbody>' + rows + '</tbody></table>' +
@@ -568,11 +603,11 @@
           esc(label) + ' ↗</a>').join('') + '</div></article>';
     };
     $('shabbatSources').innerHTML =
-      shabbatCard('לפי משכן שילה', () => 18, 7.083, [
+      shabbatCard('לפי משכן שילה', () => 18, 7.3, 13.7, [
         ['אתר משכן שילה הרשמי', 'https://sites.google.com/view/mishkan-shilo/%D7%A2%D7%9E%D7%95%D7%AA%D7%AA-%D7%9E%D7%A9%D7%9B%D7%9F-%D7%A9%D7%99%D7%9C%D7%94'],
         ['עלוני משכן שילה — המאורות', 'https://kav.meorot.net/category/%d7%a2%d7%9c%d7%95%d7%a0%d7%99-%d7%a9%d7%91%d7%aa/%d7%9e%d7%a9%d7%9b%d7%9f-%d7%a9%d7%99%d7%9c%d7%94/']
-      ], 'כניסה 18 דקות לפני שקיעה.') +
-      shabbatCard('לפי הידברות', (name) => (name === 'ירושלים' ? 40 : name === 'חיפה' ? 30 : 18), 8.5, [
+      ], 'כניסה 18 דקות לפני שקיעה, מכויל לעלון; ייתכן הפרש של דקה־שתיים מהעלון.') +
+      shabbatCard('לפי הידברות', (name) => (name === 'ירושלים' ? 40 : name === 'חיפה' ? 30 : 18), 8.5, 16.1, [
         ['הידברות — כניסת שבת הרשמי', 'https://www.hidabroot.org/shabbat']
       ], 'ירושלים 40 דקות, חיפה 30 דקות, שאר הערים 18 דקות.');
     syncNusachControls();
@@ -1177,7 +1212,15 @@
     ['wheel', 'touchmove'].forEach((ev) => window.addEventListener(ev, () => {
       if (Date.now() < gotoLockUntil - 900) { gotoLockUntil = 0; gotoTargetId = null; }
     }, { passive: true }));
-    window.addEventListener('scroll', () => {
+    let lastScrollY = 0;
+  window.addEventListener('scroll', () => {
+    const bar = document.querySelector('.reader-bar');
+    if (bar && !$('prayerView').classList.contains('hidden')) {
+      const y = window.scrollY;
+      if (y > 240 && y > lastScrollY + 6) bar.classList.add('bar-hidden');
+      else if (y < lastScrollY - 4 || y <= 240) bar.classList.remove('bar-hidden');
+      lastScrollY = y;
+    }
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
@@ -1391,5 +1434,33 @@
     window.addEventListener('scroll', hideTooltip, { passive: true });
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
+  // ---------- התקנת אפליקציה (PWA) ----------
+  let deferredInstallPrompt = null;
+  function isAppInstalled() {
+    return window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+  }
+  function isDesktopComputer() {
+    return window.innerWidth >= 1025 && navigator.maxTouchPoints === 0;
+  }
+  function updateInstallButton() {
+    const btn = $('btnInstallApp');
+    if (!btn) return;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const canShow = !isAppInstalled() && !isDesktopComputer() &&
+      (deferredInstallPrompt || isIOS);
+    btn.classList.toggle('hidden', !canShow);
+  }
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    updateInstallButton();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    updateInstallButton();
+    toast('sidduron הותקן כאפליקציה');
+  });
+  window.addEventListener('resize', updateInstallButton);
   document.addEventListener('DOMContentLoaded', init);
 })();

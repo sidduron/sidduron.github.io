@@ -1652,3 +1652,28 @@ img, select, input, textarea { max-width: 100%; }
 }
 .reader-bar { top: 8px; }
 body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
+.install-icon-btn { color: var(--accent); }
+.install-icon-btn.hidden { display: none; }
+@media (max-width: 430px) {
+  .icon-btn { min-width: 34px; }
+  #btnFontMinus, #btnFontPlus { min-width: 36px; }
+  .brand-title { font-size: 14px; max-width: 22vw; }
+  .brand-logo { width: 22px; height: 22px; }
+}
+@media (max-width: 360px) {
+  .icon-btn { min-width: 31px; padding-inline: 1px; }
+  #btnFontMinus, #btnFontPlus { min-width: 33px; font-size: 14px; }
+  .brand-logo { display: none; }
+  .brand-title { font-size: 13px; }
+}
+@media (max-width: 340px) {
+  .icon-btn { min-width: 29px; }
+  #btnFontMinus, #btnFontPlus { min-width: 31px; }
+  .brand-title { font-size: 12px; max-width: 18vw; }
+  .app-header { padding-inline: 2px; }
+}
+.settings-quick-actions {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.settings-quick-actions .secondary-btn { min-height: 50px; font-size: 16px; }
+.brand-title { max-width: 52vw; }

@@ -1401,18 +1401,21 @@
     tooltip.className = 'app-tooltip hidden';
     tooltip.setAttribute('role', 'tooltip');
     document.body.appendChild(tooltip);
-    let tooltipTimer = null, suppressClickUntil = 0;
+    let tooltipTimer = null, tooltipHideTimer = null, suppressClickUntil = 0;
     const showTooltip = (el) => {
       const text = el.dataset.tooltip || el.title || el.getAttribute('aria-label');
       if (!text) return;
+      if (el.title) { el.dataset.tooltip = el.dataset.tooltip || el.title; el.removeAttribute('title'); }
       tooltip.textContent = text;
       tooltip.classList.remove('hidden');
+      clearTimeout(tooltipHideTimer);
+      tooltipHideTimer = setTimeout(hideTooltip, 2000);
       const r = el.getBoundingClientRect();
       tooltip.style.left = Math.max(8, Math.min(window.innerWidth - tooltip.offsetWidth - 8,
         r.left + r.width / 2 - tooltip.offsetWidth / 2)) + 'px';
       tooltip.style.top = (r.top > 70 ? r.top - tooltip.offsetHeight - 8 : r.bottom + 8) + 'px';
     };
-    const hideTooltip = () => tooltip.classList.add('hidden');
+    const hideTooltip = () => { clearTimeout(tooltipHideTimer); tooltip.classList.add('hidden'); };
     document.addEventListener('mouseover', (e) => {
       const el = e.target.closest('[data-tooltip], button[title]');
       if (el) showTooltip(el);
@@ -1432,7 +1435,7 @@
       tooltipTimer = setTimeout(() => {
         showTooltip(el);
         suppressClickUntil = Date.now() + 700;
-        setTimeout(hideTooltip, 2200);
+
       }, 550);
     });
     ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) =>
@@ -1446,7 +1449,7 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
   // ---------- התקנת אפליקציה (PWA) ----------
-  let deferredInstallPrompt = null;
+  let deferredInstallPrompt = null, appJustInstalled = false;
   function isAppInstalled() {
     return window.matchMedia('(display-mode: standalone)').matches ||
       window.navigator.standalone === true;
@@ -1457,9 +1460,7 @@
   function updateInstallButton() {
     const btn = $('btnInstallApp');
     if (!btn) return;
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const canShow = !isAppInstalled() && !isDesktopComputer() &&
-      (deferredInstallPrompt || isIOS);
+    const canShow = !isAppInstalled() && !appJustInstalled;
     btn.classList.toggle('hidden', !canShow);
   }
   window.addEventListener('beforeinstallprompt', (e) => {
@@ -1468,10 +1469,26 @@
     updateInstallButton();
   });
   window.addEventListener('appinstalled', () => {
+    appJustInstalled = true;
     deferredInstallPrompt = null;
     updateInstallButton();
     toast('sidduron הותקן כאפליקציה');
   });
   window.addEventListener('resize', updateInstallButton);
+  document.addEventListener('DOMContentLoaded', () => {
+    updateInstallButton();
+    $('btnInstallApp')?.addEventListener('click', async () => {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+        if (choice && choice.outcome === 'accepted') deferredInstallPrompt = null;
+        updateInstallButton();
+      } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+        toast('להתקנה באייפון: כפתור השיתוף ← "הוסף למסך הבית"');
+      } else {
+        toast('להתקנה: תפריט הדפדפן (⋮) ← "התקן אפליקציה" / "הוסף למסך הבית"');
+      }
+    });
+  });
   document.addEventListener('DOMContentLoaded', init);
 })();

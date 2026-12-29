@@ -40,12 +40,7 @@
     </div>
 
     <div class="header-actions">
-      <button id="btnFontMinus" class="icon-btn text-btn" aria-label="הקטן גופן" title="הקטן גופן">א-</button>
-      <button id="btnFontPlus" class="icon-btn text-btn" aria-label="הגדל גופן" title="הגדל גופן">א+</button>
-      <button id="btnToggleNikud" class="icon-btn text-btn" aria-label="הצג או הסתר ניקוד" title="ניקוד">אַ</button>
-      <button id="btnEditMode" class="icon-btn" aria-label="מצב עריכה" title="מצב עריכת נוסח">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
-      </button>
+      <button id="btnInstallApp" class="icon-btn install-icon-btn hidden" aria-label="התקן את sidduron כאפליקציה" data-tooltip="התקן את sidduron כאפליקציה" title="התקן את sidduron כאפליקציה"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></button>
       <button id="btnSettings" class="icon-btn" aria-label="הגדרות ועיצוב" title="הגדרות, מיקום ועיצוב">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -87,7 +82,6 @@
             <div id="homeGregDate" class="greg-date"></div>
           </div>
           <div id="heroQuickPrayers" class="hero-quick-prayers" aria-label="תפילות עיקריות"></div>
-          <button id="btnInstallApp" class="install-app-btn hidden" data-tooltip="התקן את sidduron כאפליקציה במסך הבית" title="התקן את sidduron כאפליקציה">📲 התקן את sidduron כאפליקציה</button>
         </div>
         <div id="activeInsertionsBar" class="insertions-bar" aria-label="תוספות פעילות להיום"></div>
         <div class="location-bar">
@@ -209,6 +203,15 @@
         <button id="btnCloseSettings" class="icon-btn" aria-label="סגור" data-tooltip="סגור הגדרות" title="סגור הגדרות">✕</button>
       </div>
       <div class="modal-body">
+        <div class="setting-group">
+          <span class="setting-label">קריאה ועריכה</span>
+          <div class="settings-quick-actions">
+            <button id="btnFontMinus" class="secondary-btn" aria-label="הקטן גופן" data-tooltip="הקטן את גופן התפילה" title="הקטן גופן">א− הקטן גופן</button>
+            <button id="btnFontPlus" class="secondary-btn" aria-label="הגדל גופן" data-tooltip="הגדל את גופן התפילה" title="הגדל גופן">א+ הגדל גופן</button>
+            <button id="btnToggleNikud" class="secondary-btn" aria-label="הצג או הסתר ניקוד" data-tooltip="הצג או הסתר ניקוד בתפילה" title="ניקוד">אַ ניקוד</button>
+            <button id="btnEditMode" class="secondary-btn" aria-label="מצב עריכה" data-tooltip="ערוך את נוסח התפילה ושמור במכשיר" title="מצב עריכת נוסח">✏️ מצב עריכה</button>
+          </div>
+        </div>
         <div class="setting-group">
           <label class="setting-label" for="nusachSelect">נוסח תפילה</label>
           <select id="nusachSelect" class="form-select" data-tooltip="בחר נוסח תפילה">

@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="סידור תפילה מלא לכל ימות השנה בנוסחי עדות המזרח, אשכנז, ספרד ותימן בלדי: יום־יום, שבת, ברכות, מועדים, ימים נוראים, תהילים ומגילות. זמני היום, פרשה ודף יומי, תוספות אוטומטיות והתראת זמן תפילה. עובד גם ללא אינטרנט." />
+  <meta name="description" content="sidduron — סידור תפילה מלא לכל ימות השנה בנוסחי עדות המזרח, אשכנז, ספרד ותימן בלדי: יום־יום, שבת, ברכות, מועדים, ימים נוראים, תהילים ומגילות. זמני היום, פרשה ודף יומי, תוספות אוטומטיות והתראת זמן תפילה. עובד גם ללא אינטרנט." />
   <meta name="theme-color" content="#000000" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="סידור" />
-  <title>סידור תפילה מלא | כל הנוסחים</title>
+  <meta name="apple-mobile-web-app-title" content="sidduron" />
+  <title>sidduron | סידור תפילה מלא — כל הנוסחים</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
@@ -31,9 +31,9 @@
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
       </button>
       <button id="btnHome" class="brand-btn" title="חזרה למסך הראשי">
-        <img src="./icons/favicon-64.png" alt="סמל הסידור" class="brand-logo" />
+        <img src="./icons/favicon-64.png" alt="sidduron" class="brand-logo" />
         <div class="brand-text">
-          <span id="headerTitle" class="brand-title">סידור תפילה</span>
+          <span id="headerTitle" class="brand-title">sidduron</span>
           <span id="headerSubtitle" class="brand-sub">עדות המזרח</span>
         </div>
       </button>
@@ -86,12 +86,7 @@
             <div id="homeHebrewDate" class="hebrew-date">טוען תאריך עברי...</div>
             <div id="homeGregDate" class="greg-date"></div>
           </div>
-          <div class="nusach-selector" id="nusachSelector" role="group" aria-label="בחירת נוסח תפילה">
-            <button data-nusach="edot" data-tooltip="הצג את הסידור בנוסח עדות המזרח">עדות המזרח</button>
-            <button data-nusach="ashkenaz" data-tooltip="הצג את הסידור בנוסח אשכנז">אשכנז</button>
-            <button data-nusach="sefard" data-tooltip="הצג את הסידור בנוסח ספרד (אשכנז)">ספרד</button>
-            <button data-nusach="teman" data-tooltip="הצג את הסידור בנוסח תימן בלדי">תימן בלדי</button>
-          </div>
+          <div id="heroQuickPrayers" class="hero-quick-prayers" aria-label="תפילות עיקריות"></div>
         </div>
         <div id="activeInsertionsBar" class="insertions-bar" aria-label="תוספות פעילות להיום"></div>
         <div class="location-bar">
@@ -99,9 +94,7 @@
           <button id="btnDetectGps" class="link-btn" data-tooltip="עדכן מיקום לפי GPS" title="עדכן מיקום לפי GPS">עדכן GPS</button>
         </div>
         <div id="zmanimStrip" class="zmanim-strip" aria-label="זמני היום"></div>
-        <details class="zmanim-details"><summary data-tooltip="הצג את כל זמני היום">כל זמני היום</summary><div id="allZmanim" class="all-zmanim"></div></details>
-        <div id="jewishInfo" class="jewish-info" aria-label="מידע יהודי להיום"></div>
-        <div id="coverageNote" class="coverage-note"></div>
+        <p class="zmanim-note">⚠️ הזמנים מחושבים אוטומטית לפי מיקום ושיטה — אין לסמוך עליהם ב־100% ללא בדיקה מתאימה מראש, הלכתית ומדויקת.</p>
       </div>
 
       <div class="home-toolbar">
@@ -120,14 +113,30 @@
         <div id="customPrayerGrid" class="prayer-grid"></div>
       </div>
 
+      <section class="home-info" aria-label="זמנים ומידע יהודי">
+        <h2 class="section-heading">זמנים ומידע להיום</h2>
+        <details class="zmanim-details"><summary data-tooltip="הצג את כל זמני היום">כל זמני היום</summary><div id="allZmanim" class="all-zmanim"></div></details>
+        <div id="jewishInfo" class="jewish-info" aria-label="מידע יהודי להיום"></div>
+        <h2 class="section-heading">כניסת שבת — זמנים</h2>
+        <div id="shabbatSources" class="shabbat-sources"></div>
+        <div id="coverageNote" class="coverage-note"></div>
+        <p class="zmanim-note">⚠️ הזמנים מחושבים אוטומטית לפי מיקום ושיטה — אין לסמוך עליהם ב־100% ללא בדיקה מתאימה מראש, הלכתית ומדויקת.</p>
+      </section>
+
       <footer class="app-footer">
-        <p>סידור מלא בעדות המזרח, אשכנז, ספרד ותימן בלדי · עובד גם ללא אינטרנט (PWA)</p>
+        <p>sidduron — סידור מלא בעדות המזרח, אשכנז, ספרד ותימן בלדי · עובד גם ללא אינטרנט (PWA)</p>
         <p class="footer-note">הטקסטים ממקורות פתוחים: ספריא (Sefaria-Export) — סידורים ומחזורי עדות המזרח, אשכנז וספרד, סליחות, הגדה, קינות, תהילים ומגילות על פי המסורה; ויקיטקסט (CC-BY-SA) — תימן בלדי והשלמות. המקור מצוין בכל קטע. מנהגים וזמנים משתנים בין קהילות; להלכה למעשה יש לשאול רב.</p>
       </footer>
     </section>
 
     <!-- מסך תצוגת תפילה -->
     <section id="prayerView" class="view hidden">
+      <div class="reader-font-row">
+        <label for="readerFontSelect">גופן:</label>
+        <select id="readerFontSelect" class="reader-font-select" data-tooltip="בחר גופן לתפילה" aria-label="בחירת גופן לתפילה"></select>
+        <span id="readerFontSize" class="reader-font-size"></span>
+        <button id="btnBoldToggle" class="reader-nav-btn bold-toggle active" data-tooltip="מודגש בכל האפליקציה — לחץ לכיבוי/הדלקה" title="מודגש בכל האפליקציה" aria-label="מודגש בכל האפליקציה" aria-pressed="true">B</button>
+      </div>
       <div class="reader-bar" aria-label="בחירת מקום קריאה">
         <button id="btnPrevSection" class="reader-nav-btn" data-tooltip="עבור לקטע הקודם" aria-label="קטע קודם">›</button>
         <label class="reader-select-wrap"><span>איפה לקרוא?</span>
@@ -162,7 +171,14 @@
       <span id="autoScrollIcon">▶</span>
       <small>גלילה</small>
     </button>
-    <input type="range" id="scrollSpeed" class="speed-slider hidden" min="1" max="10" value="3" aria-label="מהירות גלילה" />
+    <span id="speedControls" class="speed-controls hidden">
+      <button id="btnSpeedMinus" class="tool-btn speed-btn" data-tooltip="האט גלילה" title="האט גלילה" aria-label="האט גלילה">−</button>
+      <label class="speed-label">מהירות
+        <input type="range" id="scrollSpeed" class="speed-slider" min="1" max="60" step="1" value="12" aria-label="מהירות גלילה" data-tooltip="מהירות גלילה אוטומטית" />
+      </label>
+      <span id="scrollSpeedVal" class="speed-val">3</span>
+      <button id="btnSpeedPlus" class="tool-btn speed-btn" data-tooltip="האץ גלילה" title="האץ גלילה" aria-label="האץ גלילה">+</button>
+    </span>
     <button id="btnWakeLock" class="tool-btn" title="השאר מסך דולק">
       <span>☀</span>
       <small>מסך</small>
@@ -236,6 +252,7 @@
           <div>
             <label class="setting-label" for="fontFamilySelect">גופן</label>
             <select id="fontFamilySelect" class="form-select">
+              <option value="'Narkisim', 'Frank Ruhl Libre', 'David Libre', serif">נרקיסים (ברירת מחדל)</option>
               <option value="'Frank Ruhl Libre', 'David Libre', serif">פרנק רוהל (ספרי מסורת)</option>
               <option value="'David Libre', serif">דוד חופשי (קלאסי)</option>
               <option value="'Assistant', sans-serif">אסיסטנט (נקי ומודרני)</option>
@@ -328,7 +345,7 @@
             <input type="checkbox" id="chkHighlightInsertions" checked />
           </label>
           <label class="toggle-row">
-            <span>טקסט מודגש</span>
+            <span>מודגש בכל האפליקציה (ברירת מחדל)</span>
             <input type="checkbox" id="chkBoldText" />
           </label>
           <label class="toggle-row">

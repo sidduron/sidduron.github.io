@@ -21,13 +21,13 @@
     nusach: 'edot',
     theme: 'oled', accent: '#e5be5f',
     textColor: null, bgColor: null, surfaceColor: null, instructionColor: null,
-    fontFamily: "'Frank Ruhl Libre', 'David Libre', serif", customFont: '',
+    fontFamily: "'Narkisim', 'Frank Ruhl Libre', 'David Libre', serif", customFont: '', narkisimDefaultApplied: true,
     contentWidth: '820px', textAlign: 'right',
     fontSize: 24, lineHeight: 1.85, letterSpacing: 0,
-    paragraphSpacing: 0.55, instructionSize: 15, boldText: false,
+    paragraphSpacing: 0.55, instructionSize: 15, boldText: true, appBoldApplied: true,
     showNikud: true, showInstructions: true, highlightInsertions: true, autoWakeLock: false,
     timeWarnings: true, warningThreshold: 45, zmanimMethod: 'gra',
-    candleMinutes: 18, havdalahDegrees: 8.5,
+    candleMinutes: 18, havdalahDegrees: 8.5, scrollSpeed: 12,
     location: null, dateOverride: null, edits: {}, customPrayers: [],
     favorites: [], lastPrayer: null,
     names: { refuah: [], nishmat: [] }
@@ -55,6 +55,14 @@
       migratedEdits[k.split(':').length >= 3 ? k : 'edot:' + k] = s.edits[k];
     });
     s.edits = migratedEdits;
+    if (raw && !raw.narkisimDefaultApplied &&
+        s.fontFamily === "'Frank Ruhl Libre', 'David Libre', serif") {
+      s.fontFamily = DEFAULT_STATE.fontFamily;
+    }
+    s.narkisimDefaultApplied = true;
+    if (raw && !raw.appBoldApplied) s.boldText = true;
+    s.appBoldApplied = true;
+    s.scrollSpeed = Math.max(1, Math.min(60, Number(s.scrollSpeed) || 12));
     return s;
   }
   function loadState() {
@@ -173,12 +181,138 @@
       rows.push(['עננו (בשומע תפילה; ש״ץ בין גואל לרופא)', t.ANENU]);
     if (t.NACHEM && prayerId === 'mincha') rows.push(['נחם (בבונה ירושלים במנחה)', t.NACHEM]);
     if (i.noTachanun) rows.push(['תחנון', 'אין אומרים תחנון היום']);
+    if (prayerId === 'shacharit') {
+      if (i.isRoshChodesh) rows.push(['מוסף', 'היום ראש חודש — אומרים מוסף של ראש חודש (בתפילת ראש חודש)']);
+      if (i.isCholHaMoedPesach || i.isCholHaMoedSukkot) rows.push(['מוסף', 'היום חול המועד — אומרים מוסף של חול המועד (בתפילת שלוש רגלים)']);
+      if (i.isHallelFull) rows.push(['הלל', 'היום אומרים הלל שלם']);
+      else if (i.isHallelHalf) rows.push(['הלל', 'היום אומרים חצי הלל']);
+      const dow = new Date(currentDate()).getDay();
+      if (dow === 1 || dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
+        rows.push(['קריאת התורה', 'היום יש קריאת תורה בשחרית']);
+      if (i.isTaanit) rows.push(['אבינו מלכנו', 'היום צום — אומרים אבינו מלכנו אחרי העמידה']);
+    }
+    if (prayerId === 'arvit') {
+      if (i.omerDay > 0) rows.push(['ספירת העומר', i.omerText]);
+      if (i.isBirkatHalevana) rows.push(['ברכת הלבנה', 'הערב זמן ברכת הלבנה (אם הלבנה נראית)']);
+      if (i.isShabbat) rows.push(['הבדלה', 'מוצאי שבת — הבדלה בתפילת אתה חוננתנו ובבית']);
+    }
+    if (prayerId === 'mincha' && i.isTaanit)
+      rows.push(['קריאת התורה', 'היום צום — קריאת התורה במנחה (ויחל)']);
+    if (prayerId === 'birkat-hamazon') {
+      if (i.isShabbat) rows.push(['רצה', 'שבת — אומרים רצה והחליצנו בברכת המזון']);
+      if (i.isSukkot && !i.isShminiAtzeret) rows.push(['סוכות', 'יושבים בסוכה — לישב בסוכה']);
+    }
     return '<div class="insertions-box"><div class="insertions-box-title">תוספות להיום — ' +
       esc(i.formattedHebrew) + '</div>' + rows.map(([k, v]) =>
         '<div class="insertion-row"><strong>' + esc(k) + ':</strong> <span class="prayer-insertion">' +
         esc(v) + '</span></div>').join('') + '</div>';
   }
 
+  // תוספות משתנות בתוך התפילה עצמה, במקום המדויק — רק כשהן חלות היום
+  function applyInlineInsertions(prayerId) {
+    const amidahPrayers = ['shacharit', 'mincha', 'arvit', 'shacharit-shabbat',
+      'arvit-shabbat', 'mincha-shabbat', 'musaf-shabbat', 'rosh-chodesh', 'regalim'];
+    const isAmidah = amidahPrayers.includes(prayerId);
+    const isBirkat = prayerId === 'birkat-hamazon';
+    if (!isAmidah && !isBirkat) return;
+    const i = info(), t = tokens();
+    const yaalehKind = i.isRoshChodesh ? 'roshchodesh' : 'regalim';
+    const nisimKind = i.isChanukah ? 'chanukah' : 'purim';
+    const root = $('prayerContent');
+    const paras = [...root.querySelectorAll('.prayer-text p')];
+    const findPara = (anchors, fromEnd) => {
+      const list = fromEnd ? [...paras].reverse() : paras;
+      return list.find((p) => {
+        const plain = stripNikud(p.textContent);
+        return anchors.some((a) => plain.includes(a));
+      });
+    };
+    const insertAfter = (para, label, text, kind) => {
+      if (!para || !text) return false;
+      const div = document.createElement('div');
+      div.className = 'inline-insertion' + (kind ? ' kind-' + kind : '');
+      div.innerHTML = '<span class="inline-insertion-label">' + esc(label) + ' — היום אומרים:</span> ' +
+        '<span class="prayer-insertion">' + esc(state.showNikud ? text : stripNikud(text)) + '</span>';
+      para.after(div);
+      return true;
+    };
+    if (isAmidah) {
+      insertAfter(findPara(['משיב הרוח', 'מוריד הטל', 'מחיה מתים', 'מחיה המתים']),
+        'בברכת גבורות', t.MASHIV_HARUACH, 'season');
+      if (prayerId === 'shacharit' || prayerId === 'mincha' || prayerId === 'arvit') {
+        insertAfter(findPara(['ברכנו', 'ברך עלינו', 'מברך השנים']),
+          'בברכת השנים', t.BARECHENU_INTRO + ' … ' + t.TAL_UMATAR, 'season');
+      }
+      if (t.YAALEH_VEYAVO) {
+        insertAfter(findPara(['רצה', 'המחזיר שכינתו', 'ותחזינה']),
+          'יעלה ויבוא', t.YAALEH_VEYAVO, yaalehKind);
+      }
+      if (t.AL_HANISIM) {
+        insertAfter(findPara(['מודים', 'הטוב שמך', 'ולך נאה להודות']),
+          'על הניסים', t.AL_HANISIM, nisimKind);
+      }
+      if (t.ANENU && (prayerId === 'shacharit' || prayerId === 'mincha')) {
+        insertAfter(findPara(['שומע תפילה', 'שמע קולנו']),
+          'עננו', t.ANENU, 'fast');
+      }
+      if (t.NACHEM && prayerId === 'mincha') {
+        insertAfter(findPara(['בונה ירושלים', 'ולירושלים עירך']),
+          'נחם', t.NACHEM, 'nachem');
+      }
+      if (i.isAseretYemeiTeshuva) {
+        insertAfter(findPara(['מגן אברהם']), 'עשרת ימי תשובה', t.ZACHRENU, 'aseret');
+        insertAfter(findPara(['מחיה מתים', 'מחיה המתים']), 'עשרת ימי תשובה', t.MI_CHAMOCHA, 'aseret');
+        insertAfter(findPara(['האל הקדוש', 'המלך הקדוש']),
+          'עשרת ימי תשובה', 'חותמים: ' + t.HAMELECH_HAKADOSH, 'aseret');
+        insertAfter(findPara(['מלך אוהב צדקה', 'המלך המשפט']),
+          'עשרת ימי תשובה', 'חותמים: ' + t.HAMELECH_HAMISHPAT, 'aseret');
+        insertAfter(findPara(['מודים']), 'עשרת ימי תשובה', t.UCHETOV, 'aseret');
+        insertAfter(findPara(['שים שלום', 'שלום רב']), 'עשרת ימי תשובה', t.BESEFER_CHAIM, 'aseret');
+      }
+    }
+    if (isBirkat) {
+      if (i.isShabbat) insertAfter(findPara(['רחם', 'בונה ירושלים']),
+        'רצה — שבת', 'רְצֵה וְהַחֲלִיצֵנוּ ה׳ אֱלֹהֵינוּ בְּמִצְו‍ֹתֶיךָ וּבְמִצְוַת יוֹם הַשְּׁבִיעִי הַשַּׁבָּת הַגָּדוֹל וְהַקָּדוֹשׁ הַזֶּה…');
+      if (t.YAALEH_VEYAVO) insertAfter(findPara(['רחם', 'בונה ירושלים']),
+        'יעלה ויבוא', t.YAALEH_VEYAVO, yaalehKind);
+      if (t.AL_HANISIM) insertAfter(findPara(['נודה לך', 'על הארץ ועל המזון']),
+        'על הניסים', t.AL_HANISIM, nisimKind);
+    }
+    // מוסף / הלל / קריאת התורה / ספירת העומר — הדגשה צבעונית רק כשצריך היום
+    const callout = (kind, label, text, targetId, btnLabel) => {
+      const div = document.createElement('div');
+      div.className = 'inline-insertion kind-' + kind;
+      div.innerHTML = '<span class="inline-insertion-label">' + esc(label) + ':</span> ' + esc(text) +
+        (targetId && prayerById(targetId)
+          ? ' <button class="inline-insertion-btn" data-open-prayer="' + esc(targetId) +
+            '" data-tooltip="פתח עכשיו" title="פתח עכשיו">' + esc(btnLabel || 'פתח') + '</button>' : '');
+      root.prepend(div);
+      const btn = div.querySelector('[data-open-prayer]');
+      if (btn) btn.addEventListener('click', () => openPrayer(btn.dataset.openPrayer));
+    };
+    if (prayerId === 'shacharit') {
+      if (i.isRoshChodesh) callout('roshchodesh', 'מוסף היום',
+        'היום ראש חודש — אחרי שחרית אומרים מוסף של ראש חודש.', 'rosh-chodesh', 'פתח מוסף ראש חודש');
+      if (i.isCholHaMoedPesach || i.isCholHaMoedSukkot) callout('regalim', 'מוסף היום',
+        'היום חול המועד — אחרי שחרית אומרים מוסף של חול המועד.', 'regalim', 'פתח מוסף חול המועד');
+      if (i.isHallelFull) callout(i.isChanukah ? 'chanukah' : 'regalim', 'הלל היום', 'היום אומרים הלל שלם אחרי העמידה.', 'hallel', 'פתח הלל');
+      else if (i.isHallelHalf) callout(i.isRoshChodesh ? 'roshchodesh' : 'regalim', 'הלל היום', 'היום אומרים חצי הלל אחרי העמידה.', 'hallel', 'פתח הלל');
+      const dow = new Date(currentDate()).getDay();
+      if (dow === 1 || dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
+        callout(i.isRoshChodesh ? 'roshchodesh' : i.isTaanit ? 'fast' : i.isChanukah ? 'chanukah' : i.isPurim ? 'purim' : 'torah', 'קריאת התורה היום', 'היום יש קריאת התורה בשחרית.', null);
+      if (i.isTaanit) callout('fast', 'צום היום',
+        'היום ' + (i.fastName || 'צום') + ' — עננו בעמידה, אבינו מלכנו, וקריאת התורה במנחה.', 'fasts', 'פתח תפילות צום');
+      if (i.isElulSelichot || i.isAseretYemeiTeshuva)
+        callout('aseret', 'סליחות', 'בימים אלה אומרים סליחות.', 'selichot', 'פתח סליחות');
+    }
+    if (prayerId === 'arvit') {
+      if (i.omerDay > 0) callout('omer', 'ספירת העומר הערב', i.omerText, 'omer', 'פתח ספירת העומר');
+      if (i.isBirkatHalevana) callout('levana', 'ברכת הלבנה',
+        'הערב זמן ברכת הלבנה, אם הלבנה נראית.', 'kiddush-levana', 'פתח ברכת הלבנה');
+    }
+    if (prayerId === 'shacharit-shabbat')
+      callout('shabbat', 'מוסף שבת', 'אחרי שחרית של שבת אומרים מוסף של שבת.', 'musaf-shabbat', 'פתח מוסף שבת');
+  }
   function todayPrayerIds(i) {
     const ids = [], add = (id) => { if (id && !ids.includes(id)) ids.push(id); };
     if (i.isElulSelichot || i.isAseretYemeiTeshuva) add('selichot');
@@ -372,9 +506,9 @@
 
   function renderHome() {
     const i = info();
-    $('homeHebrewDate').textContent = i.formattedHebrew + (state.dateOverride ? ' (סימולטור)' : '');
-    $('homeGregDate').textContent = i.formattedGreg;
-    $('drawerDateLabel').textContent = i.formattedHebrew;
+    $('homeHebrewDate').textContent = i.formattedHebrew + ' · ' + i.formattedGreg + (state.dateOverride ? ' (סימולטור)' : '');
+    $('homeGregDate').textContent = '';
+    $('drawerDateLabel').textContent = i.formattedHebrew + ' · ' + i.formattedGreg;
     $('locationLabel').textContent = '📍 ' + location().name;
     $('activeInsertionsBar').innerHTML = i.badges.map((b) => b.prayerId
       ? '<button class="insertion-chip' + (b.highlight ? ' highlight' : '') + '" data-open-prayer="' +
@@ -406,7 +540,48 @@
     ];
     $('jewishInfo').innerHTML = infoCards.map(([k, v]) =>
       '<span class="info-card"><small>' + esc(k) + '</small><strong>' + esc(v) + '</strong></span>').join('');
+    // זמני שבת לפי משכן שילה והידברות — כל מקור בנפרד, עם קישור רשמי
+    const shabbatCities = [
+      ['ירושלים', 31.7767, 35.2345], ['תל אביב', 32.0853, 34.7818],
+      ['חיפה', 32.7940, 34.9896], ['באר שבע', 31.2518, 34.7913]
+    ];
+    const shabbatCard = (title, candleFor, havDeg, links, note) => {
+      const rows = shabbatCities.map(([name, lat, lon]) => {
+        const loc = { name, lat, lon, elev: 0, tz: 'Asia/Jerusalem' };
+        const t = SiddurCalendar.getShabbatTimes(currentDate(), loc,
+          { candleMinutes: candleFor(name), havdalahDegrees: havDeg });
+        const sat = new Date(t.shabbatDate + 'T12:00:00Z');
+        const rt = SiddurCalendar.zmanimMap(sat, loc).tzais72;
+        return '<tr><th>' + esc(name) + '</th><td>' + esc(t.candleLighting) + '</td><td>' +
+          esc(t.havdalah) + '</td><td>' + esc(rt ? rt.time : '—') + '</td></tr>';
+      }).join('');
+      const jer40 = SiddurCalendar.getShabbatTimes(currentDate(),
+        { name: 'ירושלים', lat: 31.7767, lon: 35.2345, elev: 0, tz: 'Asia/Jerusalem' },
+        { candleMinutes: 40, havdalahDegrees: havDeg }).candleLighting;
+      return '<article class="shabbat-card"><h3>' + esc(title) + '</h3>' +
+        '<table class="shabbat-table"><thead><tr><th>עיר</th><th>כניסה</th><th>יציאה</th><th>רבנו תם</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table>' +
+        '<p class="shabbat-note">ירושלים לנוהגים 40 דקות: ' + esc(jer40) + '. ' + esc(note) + '</p>' +
+        '<div class="shabbat-links">' + links.map(([label, url]) =>
+          '<a class="shabbat-link" href="' + url + '" target="_blank" rel="noopener noreferrer" ' +
+          'data-tooltip="פתח את האתר הרשמי לבדיקת הזמנים" title="פתח את האתר הרשמי">' +
+          esc(label) + ' ↗</a>').join('') + '</div></article>';
+    };
+    $('shabbatSources').innerHTML =
+      shabbatCard('לפי משכן שילה', () => 18, 7.083, [
+        ['אתר משכן שילה הרשמי', 'https://sites.google.com/view/mishkan-shilo/%D7%A2%D7%9E%D7%95%D7%AA%D7%AA-%D7%9E%D7%A9%D7%9B%D7%9F-%D7%A9%D7%99%D7%9C%D7%94'],
+        ['עלוני משכן שילה — המאורות', 'https://kav.meorot.net/category/%d7%a2%d7%9c%d7%95%d7%a0%d7%99-%d7%a9%d7%91%d7%aa/%d7%9e%d7%a9%d7%9b%d7%9f-%d7%a9%d7%99%d7%9c%d7%94/']
+      ], 'כניסה 18 דקות לפני שקיעה.') +
+      shabbatCard('לפי הידברות', (name) => (name === 'ירושלים' ? 40 : name === 'חיפה' ? 30 : 18), 8.5, [
+        ['הידברות — כניסת שבת הרשמי', 'https://www.hidabroot.org/shabbat']
+      ], 'ירושלים 40 דקות, חיפה 30 דקות, שאר הערים 18 דקות.');
     syncNusachControls();
+    $('heroQuickPrayers').innerHTML =
+      ['birkot-hashachar', 'shacharit', 'mincha', 'arvit'].map(prayerById).filter(Boolean)
+        .map((p) => '<button class="hero-quick-btn" data-open-prayer="' + esc(p.id) +
+          '" data-tooltip="פתח את ' + esc(p.title) + '" title="פתח את ' + esc(p.title) + '">' +
+          esc(p.title.replace(' של חול', '')) + '</button>').join('');
+    bindOpenButtons($('heroQuickPrayers'));
     const query = stripNikud(($('homeSearchInput').value || '').trim());
     const grid = $('prayerGrid'), todayBox = $('todaySection');
     if (query.length >= 2) {
@@ -423,8 +598,11 @@
       (last ? '<h2 class="section-heading">המשך קריאה</h2><div class="prayer-grid">' + cardHtml(last) + '</div>' : '') +
       (favIds.length ? '<h2 class="section-heading">מועדפים ★</h2><div class="prayer-grid">' +
         favIds.map(prayerById).filter(Boolean).map(cardHtml).join('') + '</div>' : '') +
-      '<h2 class="section-heading">להיום</h2><div class="prayer-grid">' +
-      todayPrayerIds(i).map(prayerById).filter(Boolean).map(cardHtml).join('') + '</div>';
+      '<h2 class="section-heading main-heading">התפילות להיום</h2><div class="prayer-grid main-grid">' +
+      todayPrayerIds(i).map(prayerById).filter(Boolean).map(cardHtml).join('') + '</div>' +
+      '<h2 class="section-heading main-heading">התפילות העיקריות</h2><div class="prayer-grid main-grid">' +
+      ['birkot-hashachar', 'shacharit', 'mincha', 'arvit', 'shema-hamita', 'birkat-hamazon', 'tehillim']
+        .map(prayerById).filter(Boolean).map(cardHtml).join('') + '</div>';
     grid.innerHTML = data().CATEGORIES.map((cat) => {
       const items = data().PRAYERS.filter((p) => p.category === cat.id);
       return items.length ? '<h2 class="section-heading">' + esc(cat.label) + '</h2>' +
@@ -487,18 +665,54 @@
     $('prayerView').classList.add('hidden');
     $('homeView').classList.remove('hidden');
     $('floatingToolbar').classList.add('hidden');
-    $('headerTitle').textContent = 'סידור תפילה';
+    $('headerTitle').textContent = 'sidduron';
     $('headerSubtitle').textContent = NUSACHES[state.nusach].label;
     stopAutoScroll(); renderHome(); window.scrollTo(0, 0);
   }
+  let gotoLockUntil = 0;
+  let gotoTargetId = null;
+  function readerOffset() {
+    const header = document.querySelector('.app-header');
+    const bar = document.querySelector('.reader-bar');
+    return (header ? header.offsetHeight : 0) + (bar ? bar.offsetHeight : 0) + 12;
+  }
+  function centerChip(id) {
+    const nav = $('sectionQuickNav');
+    if (!nav) return;
+    const chip = nav.querySelector('[data-goto-section="' + id + '"]');
+    if (!chip) return;
+    nav.querySelectorAll('.quick-chip').forEach((c) =>
+      c.classList.toggle('active', c === chip));
+    // גלילה אופקית בתוך שורת הצ׳יפים בלבד — בלי להזיז את העמוד
+    const target = chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2;
+    nav.scrollTo({ left: target, behavior: 'smooth' });
+  }
   function gotoSection(id) {
     const el = $('sec-' + id);
-    if (el) {
-      const offset = document.querySelector('.app-header').offsetHeight +
-        (document.querySelector('.reader-bar') ? document.querySelector('.reader-bar').offsetHeight : 0) + 12;
-      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' });
-      const sel = $('sectionSelect'); if (sel) sel.value = id;
-    }
+    if (!el) return;
+    gotoTargetId = id;
+    gotoLockUntil = Date.now() + 1600;
+    const sel = $('sectionSelect'); if (sel) sel.value = id;
+    centerChip(id);
+    const jump = () => {
+      const y = el.getBoundingClientRect().top + window.scrollY - readerOffset();
+      window.scrollTo({ top: Math.max(0, y), behavior: 'instant' });
+    };
+    jump();
+    // תיקוני מיקום חוזרים עד שהקטע מתייצב בדיוק מתחת לסרגל הקריאה
+    let tries = 0;
+    const fix = () => {
+      if (gotoTargetId !== id) return;
+      const delta = el.getBoundingClientRect().top - readerOffset();
+      if (Math.abs(delta) > 2 && tries < 12) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + delta), behavior: 'instant' });
+        tries++;
+        requestAnimationFrame(fix);
+      }
+    };
+    requestAnimationFrame(fix);
+    setTimeout(fix, 120);
+    setTimeout(fix, 350);
   }
   function openPrayer(id, sectionId, opts) {
     const p = prayerById(id);
@@ -509,7 +723,7 @@
     $('prayerView').classList.remove('hidden');
     $('floatingToolbar').classList.remove('hidden');
     $('headerTitle').textContent = p.title;
-    $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + info().formattedHebrew;
+    $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + info().formattedHebrew + ' · ' + info().formattedGreg;
     $('sectionQuickNav').innerHTML = p.sections.map((s) =>
       '<button class="quick-chip" data-goto-section="' + esc(s.id) + '">' + esc(s.title) + '</button>').join('');
     $('sectionQuickNav').querySelectorAll('[data-goto-section]').forEach((b) => {
@@ -546,6 +760,7 @@
         '<div class="prayer-text">' + renderSectionText(s, edit) + '</div>' +
         (s.source ? '<div class="source-note">מקור: ' + esc(s.source) + '</div>' : '') + '</section>';
     }).join('');
+    applyInlineInsertions(id);
     if (!state.showNikud) stripNikudInDom($('prayerContent'));
     $('prayerContent').querySelectorAll('[data-edit-section]').forEach((b) =>
       b.addEventListener('click', () => openEditor(p.id, b.dataset.editSection)));
@@ -670,6 +885,10 @@
     r.setProperty('--instruction-size', state.instructionSize + 'px');
     r.setProperty('--prayer-align', state.textAlign || 'right');
     r.setProperty('--prayer-weight', state.boldText ? '700' : '400');
+    document.body.classList.toggle('app-bold', !!state.boldText);
+    const boldBtn = $('btnBoldToggle');
+    if (boldBtn) { boldBtn.classList.toggle('active', !!state.boldText);
+      boldBtn.setAttribute('aria-pressed', state.boldText ? 'true' : 'false'); }
     document.body.classList.toggle('hide-instructions', !state.showInstructions);
     document.body.classList.toggle('no-highlight-insertions', !state.highlightInsertions);
     const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
@@ -686,6 +905,8 @@
     setVal('paragraphSpacingRange', state.paragraphSpacing);
     setVal('instructionSizeRange', state.instructionSize);
     setVal('fontFamilySelect', state.fontFamily);
+    setVal('readerFontSelect', state.fontFamily);
+    setText('readerFontSize', state.fontSize + 'px');
     setVal('customFontInput', state.customFont || '');
     setVal('contentWidthSelect', state.contentWidth);
     setVal('textAlignSelect', state.textAlign || 'right');
@@ -733,14 +954,15 @@
   function stopAutoScroll() {
     if (autoScrollTimer) { clearInterval(autoScrollTimer); autoScrollTimer = null; }
     $('autoScrollIcon').textContent = '▶';
-    $('scrollSpeed').classList.add('hidden');
+    $('speedControls').classList.add('hidden');
   }
   function toggleAutoScroll() {
     if (autoScrollTimer) { stopAutoScroll(); return; }
     $('autoScrollIcon').textContent = '⏸';
-    $('scrollSpeed').classList.remove('hidden');
+    $('speedControls').classList.remove('hidden');
     autoScrollTimer = setInterval(() => {
-      window.scrollBy(0, Number($('scrollSpeed').value) * 0.6);
+      const v = Number($('scrollSpeed').value);
+      window.scrollBy(0, (8 * Math.pow(225, (v - 1) / 59)) / 20);
       if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) stopAutoScroll();
     }, 50);
   }
@@ -807,8 +1029,8 @@
     let dt, ht;
     $('drawerSearchInput').addEventListener('input', () => { clearTimeout(dt); dt = setTimeout(renderDrawer, 200); });
     $('homeSearchInput').addEventListener('input', () => { clearTimeout(ht); ht = setTimeout(renderHome, 200); });
-    $('btnFontMinus').addEventListener('click', () => { state.fontSize = Math.max(16, state.fontSize - 1); saveState(); applySettings(); });
-    $('btnFontPlus').addEventListener('click', () => { state.fontSize = Math.min(44, state.fontSize + 1); saveState(); applySettings(); });
+    $('btnFontMinus').addEventListener('click', () => { state.fontSize = Math.max(14, state.fontSize - 2); saveState(); applySettings(); toast('גודל גופן: ' + state.fontSize + 'px'); });
+    $('btnFontPlus').addEventListener('click', () => { state.fontSize = Math.min(48, state.fontSize + 2); saveState(); applySettings(); toast('גודל גופן: ' + state.fontSize + 'px'); });
     $('btnToggleNikud').addEventListener('click', () => {
       state.showNikud = !state.showNikud; saveState(); refreshAll();
       toast(state.showNikud ? 'ניקוד מוצג' : 'ניקוד מוסתר');
@@ -847,7 +1069,7 @@
       toast('סימולטור: ' + info().formattedHebrew);
     }));
     $('btnExportBackup').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify({ app: 'siddur-all-nusachim', version: 3, state }, null, 2)],
+      const blob = new Blob([JSON.stringify({ app: 'sidduron', version: 3, state }, null, 2)],
         { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'siddur-backup.json'; a.click();
@@ -915,11 +1137,30 @@
       renderHome(); toast('התפילה נוספה');
     });
     $('btnAutoScroll').addEventListener('click', toggleAutoScroll);
+    const syncSpeed = () => {
+      state.scrollSpeed = Math.max(1, Math.min(60, Number(state.scrollSpeed) || 12));
+      $('scrollSpeed').value = state.scrollSpeed;
+      $('scrollSpeedVal').textContent = state.scrollSpeed;
+    };
+    syncSpeed();
+    $('scrollSpeed').addEventListener('input', (e) => {
+      state.scrollSpeed = Number(e.target.value);
+      $('scrollSpeedVal').textContent = state.scrollSpeed;
+      saveState();
+    });
+    $('btnSpeedPlus').addEventListener('click', () => {
+      state.scrollSpeed = Math.min(60, (Number(state.scrollSpeed) || 12) + 3);
+      syncSpeed(); saveState(); toast('מהירות גלילה: ' + state.scrollSpeed);
+    });
+    $('btnSpeedMinus').addEventListener('click', () => {
+      state.scrollSpeed = Math.max(1, (Number(state.scrollSpeed) || 12) - 3);
+      syncSpeed(); saveState(); toast('מהירות גלילה: ' + state.scrollSpeed);
+    });
     $('btnWakeLock').addEventListener('click', () => {
       if (wakeLock) { wakeLock.release(); wakeLock = null; toast('שמירת מסך בוטלה'); }
       else requestWakeLock();
     });
-    $('btnScrollTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    $('btnScrollTop').addEventListener('click', () => { gotoLockUntil = 0; gotoTargetId = null; window.scrollTo({ top: 0, behavior: window.scrollY > 3000 ? 'instant' : 'smooth' }); });
     $('btnSearchInPrayer').addEventListener('click', () => {
       $('inPrayerSearch').classList.toggle('hidden');
       if (!$('inPrayerSearch').classList.contains('hidden')) $('inPrayerSearchInput').focus();
@@ -933,6 +1174,9 @@
     document.querySelectorAll('.modal').forEach((m) =>
       m.addEventListener('click', (e) => { if (e.target === m) m.classList.add('hidden'); }));
     let ticking = false;
+    ['wheel', 'touchmove'].forEach((ev) => window.addEventListener(ev, () => {
+      if (Date.now() < gotoLockUntil - 900) { gotoLockUntil = 0; gotoTargetId = null; }
+    }, { passive: true }));
     window.addEventListener('scroll', () => {
       if (ticking) return;
       ticking = true;
@@ -941,26 +1185,60 @@
         const max = document.body.scrollHeight - window.innerHeight;
         $('readingProgress').style.width = (max > 0 ? (window.scrollY / max) * 100 : 0) + '%';
         if (!currentPrayerId) return;
+        if (Date.now() < gotoLockUntil) return;
         let active = null;
+        const line = readerOffset() + 4;
         document.querySelectorAll('.prayer-section').forEach((sec) => {
-          if (sec.getBoundingClientRect().top <= 120) active = sec.id.replace('sec-', '');
+          if (sec.getBoundingClientRect().top <= line) active = sec.id.replace('sec-', '');
         });
-        document.querySelectorAll('.quick-chip').forEach((chip) => {
-          const isActive = chip.dataset.gotoSection === active;
-          if (isActive && !chip.classList.contains('active')) {
-            chip.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-          }
-          chip.classList.toggle('active', isActive);
-        });
-        if (active && $('sectionSelect').value !== active) $('sectionSelect').value = active;
+        if (active && $('sectionSelect').value !== active) {
+          $('sectionSelect').value = active;
+          centerChip(active);
+        }
       });
     }, { passive: true });
+    // בורר גופן במסך התפילה — אותן אפשרויות כמו בהגדרות
+    $('readerFontSelect').innerHTML = $('fontFamilySelect').innerHTML;
+    $('readerFontSelect').addEventListener('change', (e) => {
+      state.fontFamily = e.target.value; state.customFont = '';
+      saveState(); applySettings(); toast('הגופן שונה');
+    });
+    $('btnBoldToggle').addEventListener('click', () => {
+      state.boldText = !state.boldText; saveState(); applySettings();
+      toast(state.boldText ? 'מודגש בכל האפליקציה' : 'מודגש כבוי');
+    });
     // בורר נוסח
     document.querySelectorAll('#nusachSelector [data-nusach]').forEach((b) =>
       b.addEventListener('click', () => setNusach(b.dataset.nusach, false)));
     $('nusachSelect').addEventListener('change', (e) => setNusach(e.target.value, true));
     // סרגל קריאה
     $('sectionSelect').addEventListener('change', (e) => gotoSection(e.target.value));
+    // גרירת שורת חלקי התפילה בעכבר + גלגלת אופקית
+    (() => {
+      const nav = $('sectionQuickNav');
+      let down = false, startX = 0, startScroll = 0, moved = false;
+      nav.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        down = true; moved = false; startX = e.clientX; startScroll = nav.scrollLeft;
+      });
+      nav.addEventListener('pointermove', (e) => {
+        if (!down) return;
+        const dx = e.clientX - startX;
+        if (Math.abs(dx) > 4) moved = true;
+        if (moved) nav.scrollLeft = startScroll - dx;
+      });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) =>
+        nav.addEventListener(ev, () => { down = false; }));
+      nav.addEventListener('click', (e) => {
+        if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; }
+      }, true);
+      nav.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && nav.scrollWidth > nav.clientWidth) {
+          e.preventDefault();
+          nav.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+    })();
     const stepSection = (dir) => {
       const p = currentPrayerId ? prayerById(currentPrayerId) : null;
       if (!p) return;
@@ -1017,7 +1295,7 @@
         surfaceColor: null, instructionColor: null,
         fontFamily: DEFAULT_STATE.fontFamily, customFont: '', contentWidth: '820px',
         textAlign: 'right', fontSize: 24, lineHeight: 1.85, letterSpacing: 0,
-        paragraphSpacing: 0.55, instructionSize: 15, boldText: false
+        paragraphSpacing: 0.55, instructionSize: 15, boldText: true
       });
       saveState(); refreshAll(); toast('המראה אופס');
     });

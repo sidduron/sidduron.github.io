@@ -238,9 +238,14 @@
       return true;
     };
     root.querySelectorAll('.section-instruction').forEach((el) => {
-      el.textContent = el.textContent
+      let txt = el.textContent
         .replace('משיב הרוח/מוריד הטל', stripNikud(t.MASHIV_HARUACH))
         .replace('ותן טל ומטר/ברכנו', i.isTalUMatarIsrael ? 'ותן טל ומטר' : 'ברכנו');
+      if (!t.YAALEH_VEYAVO) txt = txt.replace(/,?\s*יעלה ויבוא/g, '');
+      if (!t.AL_HANISIM) txt = txt.replace(/,?\s*על הנסים/g, '').replace(/,?\s*על הניסים/g, '');
+      if (!t.ANENU) txt = txt.replace(/,?\s*עננו/g, '');
+      if (!i.isAseretYemeiTeshuva) txt = txt.replace(/\s*ועשרת ימי תשובה/g, '').replace(/,?\s*עשרת ימי תשובה/g, '');
+      el.textContent = txt.replace(/— כמסומן בהערות\.?$/, '.').replace(/\s+,/g, ',');
     });
     paras.forEach((p, idx) => {
       const plain = stripNikud(p.textContent);

@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="סידור תפילה חכם ומלא לכל ימות השנה — עדות המזרח, אשכנז, ספרד ותימן. תוספות דינמיות אוטומטיות, עריכה מלאה, ניווט נוח ומצב OLED שחור." />
+  <meta name="description" content="סידור תפילה מלא בנוסח עדות המזרח לכל ימות השנה: יום־יום, שבת, ברכות, ראש חודש, מועדים, חנוכה ופורים, תעניות ותשעה באב, מחזורי ראש השנה ויום הכיפורים, סליחות, תהילים ומגילות. תוספות היום אוטומטיות, עובד גם ללא אינטרנט." />
   <meta name="theme-color" content="#000000" id="metaThemeColor" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="סידור" />
-  <title>סידור תפילה מלא | עדות המזרח, אשכנז, ספרד ותימן</title>
+  <title>סידור תפילה מלא | נוסח עדות המזרח</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icons/favicon-64.png" />
@@ -46,7 +46,7 @@
       <button id="btnEditMode" class="icon-btn" aria-label="מצב עריכה" title="מצב עריכת נוסח">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
       </button>
-      <button id="btnSettings" class="icon-btn" aria-label="הגדרות ועיצוב" title="הגדרות, נוסח, מיקום ועיצוב">
+      <button id="btnSettings" class="icon-btn" aria-label="הגדרות ועיצוב" title="הגדרות, מיקום ועיצוב">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </div>
@@ -69,7 +69,7 @@
       <input type="search" id="drawerSearchInput" placeholder="חיפוש תפילה או קטע..." aria-label="חיפוש תפילה" />
     </div>
     <div class="drawer-tabs">
-      <button class="drawer-tab active" data-tab="prayers">סדר היום</button>
+      <button class="drawer-tab active" data-tab="prayers">כל התפילות</button>
       <button class="drawer-tab" data-tab="toc">חלקי התפילה</button>
       <button class="drawer-tab" data-tab="custom">תפילות שלי</button>
     </div>
@@ -86,7 +86,7 @@
             <div id="homeHebrewDate" class="hebrew-date">טוען תאריך עברי...</div>
             <div id="homeGregDate" class="greg-date"></div>
           </div>
-          <button id="btnQuickNusach" class="pill-btn" title="לחץ להחלפת נוסח מהירה">עדות המזרח</button>
+          <span class="pill-btn" title="נוסח התפילה">נוסח עדות המזרח</span>
         </div>
         <div id="activeInsertionsBar" class="insertions-bar" aria-label="תוספות פעילות להיום"></div>
         <div class="location-bar">
@@ -104,8 +104,8 @@
         <button id="btnNewCustomPrayer" class="secondary-btn">+ תפילה אישית</button>
       </div>
 
-      <h2 class="section-heading">סדר התפילות היומי</h2>
-      <div id="prayerGrid" class="prayer-grid"></div>
+      <div id="todaySection"></div>
+      <div id="prayerGrid"></div>
 
       <div id="customPrayersSection" class="custom-section hidden">
         <h2 class="section-heading">התפילות האישיות שלי</h2>
@@ -113,8 +113,8 @@
       </div>
 
       <footer class="app-footer">
-        <p>נערך ונבנה לנוחות מרבית · תואם PWA ועובד גם ללא אינטרנט</p>
-        <p class="footer-note">הנוסחים מבוססים על מסורות עדות המזרח (כוונת הלב), ספרד (רינת ישראל), אשכנז ותימן (בלדי).</p>
+        <p>סידור מלא בנוסח עדות המזרח · עובד גם ללא אינטרנט (PWA)</p>
+        <p class="footer-note">הטקסטים ממקורות פתוחים: ספריא (Sefaria-Export) — סידור ומחזורי עדות המזרח במהדורת תורת אמת ומהדורת ויקיטקסט, תהילים ומגילות על פי המסורה; ויקיטקסט (CC-BY-SA) — הגדה, קינות והשלמות. המקור מצוין בכל קטע. מנהגים משתנים בין קהילות; להלכה למעשה יש לשאול רב.</p>
       </footer>
     </section>
 
@@ -171,20 +171,10 @@
   <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="settingsTitle">הגדרות, נוסח ועיצוב</h2>
+        <h2 id="settingsTitle">הגדרות ועיצוב</h2>
         <button id="btnCloseSettings" class="icon-btn" aria-label="סגור">✕</button>
       </div>
       <div class="modal-body">
-        <div class="setting-group">
-          <label class="setting-label">נוסח התפילה (ברירת מחדל: עדות המזרח)</label>
-          <div class="segmented-grid" id="nusachSelector">
-            <button data-nusach="edot" class="seg-btn active">עדות המזרח</button>
-            <button data-nusach="ashkenaz" class="seg-btn">אשכנז</button>
-            <button data-nusach="sfard" class="seg-btn">ספרד</button>
-            <button data-nusach="teman" class="seg-btn">תימן (בלדי)</button>
-          </div>
-        </div>
-
         <div class="setting-group">
           <label class="setting-label">ערכת נושא (ברירת מחדל: OLED שחור)</label>
           <div class="theme-grid" id="themeSelector">
@@ -270,15 +260,15 @@
             <button id="btnResetKedumim" class="secondary-btn">קדומים, שומרון</button>
             <select id="cityPresetSelect" class="form-select">
               <option value="">בחר יישוב / עיר...</option>
-              <option value="32.2121,35.1575,קדומים, שומרון,417">קדומים, שומרון</option>
-              <option value="31.7683,35.2137,ירושלים,754">ירושלים</option>
-              <option value="32.0853,34.7818,תל אביב-יפו,5">תל אביב-יפו</option>
-              <option value="32.0840,34.8878,פתח תקווה,50">פתח תקווה</option>
-              <option value="32.7940,34.9896,חיפה,200">חיפה</option>
-              <option value="31.2530,34.7915,באר שבע,280">באר שבע</option>
-              <option value="32.9646,35.4960,צפת,850">צפת</option>
-              <option value="32.1046,35.1820,אריאל, שומרון,580">אריאל, שומרון</option>
-              <option value="31.9022,35.2072,בית אל,870">בית אל</option>
+              <option value="קדומים, שומרון" data-lat="32.2121" data-lon="35.1575" data-elev="417">קדומים, שומרון</option>
+              <option value="ירושלים" data-lat="31.7683" data-lon="35.2137" data-elev="754">ירושלים</option>
+              <option value="תל אביב-יפו" data-lat="32.0853" data-lon="34.7818" data-elev="5">תל אביב-יפו</option>
+              <option value="פתח תקווה" data-lat="32.084" data-lon="34.8878" data-elev="50">פתח תקווה</option>
+              <option value="חיפה" data-lat="32.794" data-lon="34.9896" data-elev="200">חיפה</option>
+              <option value="באר שבע" data-lat="31.253" data-lon="34.7915" data-elev="280">באר שבע</option>
+              <option value="צפת" data-lat="32.9646" data-lon="35.496" data-elev="850">צפת</option>
+              <option value="אריאל, שומרון" data-lat="32.1046" data-lon="35.182" data-elev="580">אריאל, שומרון</option>
+              <option value="בית אל" data-lat="31.9022" data-lon="35.2072" data-elev="870">בית אל</option>
             </select>
           </div>
           <small id="settingsLocationInfo" class="muted-note"></small>
@@ -332,7 +322,7 @@
           <input type="text" id="editSectionInstruction" class="form-input" />
         </div>
         <div class="setting-group">
-          <label class="setting-label" for="editSectionText">טקסט התפילה (תומך בתגיות דינמיות כמו {{YAALEH_VEYAVO}}, {{REFUAH_NAMES}})</label>
+          <label class="setting-label" for="editSectionText">טקסט התפילה (טקסט רגיל; תומך בתגיות כמו {{YAALEH_VEYAVO}}, {{REFUAH_NAMES}})</label>
           <textarea id="editSectionText" class="editor-textarea" rows="12"></textarea>
         </div>
         <div class="editor-actions">
@@ -352,7 +342,7 @@
         <button id="btnCloseNames" class="icon-btn" aria-label="סגור">✕</button>
       </div>
       <div class="modal-body">
-        <p class="muted-note">השמות יופיעו אוטומטית בברכת "רפאנו", בתפילות אישיות ובהוספות שנוצרו עם התגיות המתאימות.</p>
+        <p class="muted-note">השמות יופיעו אוטומטית במי שברך לחולים בשבת, בהשכבה, ובכל מקום שבו מופיעה התגית המתאימה.</p>
         <div class="setting-group">
           <label class="setting-label" for="refuahNamesInput">שמות לרפואה שלמה (שם אחד בכל שורה)</label>
           <textarea id="refuahNamesInput" class="form-textarea" rows="4" placeholder="לדוגמה: פלוני בן פלונית"></textarea>

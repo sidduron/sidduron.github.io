@@ -300,6 +300,7 @@
     return {
       date,
       weekdayHe: WEEKDAYS_HE[dow],
+      dow,
       hebrew: h,
       formattedHebrew: `${WEEKDAYS_HE[dow]}, ${h.dayHe} ב${h.monthHe} ${h.yearHe}`,
       formattedGreg: date.toLocaleDateString('he-IL', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }),

@@ -88,7 +88,19 @@
     return new Date();
   }
   const location = () => state.location || SiddurCalendar.DEFAULT_LOCATION;
-  const info = () => SiddurCalendar.getHalachicInfo(currentDate(), location().tz || 'Asia/Jerusalem');
+  // היום היהודי מתחיל מהלילה: מהשקיעה התאריך העברי מתחלף
+  function jewishDate() {
+    const now = currentDate();
+    if (state.dateOverride) return now;
+    try {
+      const z = SiddurCalendar.zmanimMap(now, location());
+      if (z.sunset && now.getTime() >= z.sunset.instant.getTime()) {
+        return new Date(now.getTime() + 86400000);
+      }
+    } catch (e) { /* ignore */ }
+    return now;
+  }
+  const info = () => SiddurCalendar.getHalachicInfo(jewishDate(), location().tz || 'Asia/Jerusalem');
   const data = () => (window.SiddurDataSets && window.SiddurDataSets[state.nusach]) ||
     (window.SiddurDataSets && window.SiddurDataSets.edot);
   const tokens = () => data().getDynamicTokens(info(), state.names);
@@ -250,6 +262,18 @@
     paras.forEach((p, idx) => {
       const plain = stripNikud(p.textContent);
       // תוספות שלא נצרכות היום — מוסתרות לגמרי מהטקסט הסטטי
+      // פסקאות מותנות שלמות — רק כשחלות היום
+      const motzei = i.dow === 0 && new Date().getDay() === 6;
+      if (/בחנוכה אומרים|בימי מתתיה/.test(plain) && !i.isChanukah) { p.style.display = 'none'; return; }
+      if (/בפורים אומרים|בימי מרדכי/.test(plain) && !i.isPurim) { p.style.display = 'none'; return; }
+      if (/על הנסים ועל הפרקן|על הניסים ועל הפורקן/.test(plain) && !t.AL_HANISIM) { p.style.display = 'none'; return; }
+      if (/בעשרת ימי תשובה/.test(plain) && !i.isAseretYemeiTeshuva) { p.style.display = 'none'; return; }
+      if (/במוצאי שבת/.test(plain) && !motzei) { p.style.display = 'none'; return; }
+      if (/אתה חוננתנו/.test(plain) && !motzei) { p.style.display = 'none'; return; }
+      if (/יעלה ויבא/.test(plain) && !t.YAALEH_VEYAVO) { p.style.display = 'none'; return; }
+      if (/^בראש חדש:|^בראש חודש:/.test(plain.trim()) && !i.isRoshChodesh) { p.style.display = 'none'; return; }
+      if (/בחוה"מ|בחול המועד/.test(plain) && !(i.isCholHaMoedPesach || i.isCholHaMoedSukkot)) { p.style.display = 'none'; return; }
+      if (/לרחם בו עלינו ולהושיענו/.test(plain) && !t.YAALEH_VEYAVO) { p.style.display = 'none'; return; }
       if (!t.YAALEH_VEYAVO && plain.includes('יעלה ויבוא') && plain.length < 900) { p.style.display = 'none'; return; }
       if (!t.AL_HANISIM && plain.includes('על הניסים ועל הפורקן')) { p.style.display = 'none'; return; }
       if (!t.ANENU && plain.includes('עננו') && plain.includes('ביום צום')) { p.style.display = 'none'; return; }

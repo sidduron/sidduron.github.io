@@ -1475,7 +1475,7 @@
     toast('sidduron הותקן כאפליקציה');
   });
   window.addEventListener('resize', updateInstallButton);
-  document.addEventListener('DOMContentLoaded', () => {
+  const wireInstallButton = () => {
     updateInstallButton();
     $('btnInstallApp')?.addEventListener('click', async () => {
       if (deferredInstallPrompt) {
@@ -1489,6 +1489,8 @@
         toast('להתקנה: תפריט הדפדפן (⋮) ← "התקן אפליקציה" / "הוסף למסך הבית"');
       }
     });
-  });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireInstallButton);
+  else wireInstallButton();
   document.addEventListener('DOMContentLoaded', init);
 })();

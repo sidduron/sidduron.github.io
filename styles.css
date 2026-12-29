@@ -1642,3 +1642,13 @@ img, select, input, textarea { max-width: 100%; }
   color: #111; font: inherit; font-size: 17px; font-weight: 800; cursor: pointer;
 }
 .install-app-btn.hidden { display: none; }
+
+/* כותרת וסרגל תחתון חכמים: מופיעים רק בגלילה למעלה */
+.app-header { transition: transform .25s ease, opacity .25s ease; will-change: transform; }
+.app-header.bar-hidden { transform: translateY(-110%); opacity: 0; pointer-events: none; }
+.floating-toolbar { transition: transform .25s ease, opacity .25s ease; will-change: transform; }
+.floating-toolbar.bar-hidden {
+  transform: translate(-50%, 160%); opacity: 0; pointer-events: none;
+}
+.reader-bar { top: 8px; }
+body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }

@@ -722,7 +722,14 @@
     const target = chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2;
     nav.scrollTo({ left: target, behavior: 'smooth' });
   }
+  function showBars() {
+    document.querySelector('.reader-bar')?.classList.remove('bar-hidden');
+    document.querySelector('.app-header')?.classList.remove('bar-hidden');
+    $('floatingToolbar')?.classList.remove('bar-hidden');
+    document.body.classList.add('bars-visible');
+  }
   function gotoSection(id) {
+    showBars();
     const el = $('sec-' + id);
     if (!el) return;
     gotoTargetId = id;
@@ -1214,13 +1221,17 @@
     }, { passive: true }));
     let lastScrollY = 0;
   window.addEventListener('scroll', () => {
-    const bar = document.querySelector('.reader-bar');
-    if (bar && !$('prayerView').classList.contains('hidden')) {
-      const y = window.scrollY;
-      if (y > 240 && y > lastScrollY + 6) bar.classList.add('bar-hidden');
-      else if (y < lastScrollY - 4 || y <= 240) bar.classList.remove('bar-hidden');
-      lastScrollY = y;
+    const inPrayer = !$('prayerView').classList.contains('hidden');
+    const y = window.scrollY;
+    const show = !inPrayer || y <= 240 || y < lastScrollY;
+    const hide = inPrayer && y > 240 && y > lastScrollY && Date.now() > gotoLockUntil;
+    if (show || hide) {
+      document.querySelector('.reader-bar')?.classList.toggle('bar-hidden', hide);
+      document.querySelector('.app-header')?.classList.toggle('bar-hidden', hide);
+      $('floatingToolbar')?.classList.toggle('bar-hidden', hide && !autoScrollTimer);
+      document.body.classList.toggle('bars-visible', show);
     }
+    lastScrollY = y;
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {

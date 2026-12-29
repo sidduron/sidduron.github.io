@@ -1677,3 +1677,25 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 }
 .settings-quick-actions .secondary-btn { min-height: 50px; font-size: 16px; }
 .brand-title { max-width: 52vw; }
+
+/* סמל האפליקציה תמיד גלוי בכותרת, גם במובייל צר */
+.brand-logo { display: block !important; flex: 0 0 auto; }
+@media (max-width: 430px) { .brand-logo { width: 24px; height: 24px; } }
+@media (max-width: 360px) {
+  .brand-logo { width: 20px; height: 20px; }
+  .brand-title { max-width: 16vw; }
+}
+.season-current { color: var(--accent); font-weight: 800; }
+
+/* תוספת נצרכת = חלק מהתפילה: אותו גודל וסגנון, רק צבע האירוע */
+.inline-insertion {
+  font-size: var(--prayer-size);
+  line-height: var(--prayer-line-height);
+  font-family: var(--font-prayer);
+  font-weight: inherit;
+  border-width: 0 4px 0 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--ev, var(--accent)) 8%, transparent);
+  padding: 4px 12px 4px 4px;
+}
+.inline-insertion .prayer-insertion { color: var(--ev, var(--accent)); }

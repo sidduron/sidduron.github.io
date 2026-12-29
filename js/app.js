@@ -220,6 +220,52 @@
     const nisimKind = i.isChanukah ? 'chanukah' : 'purim';
     const root = $('prayerContent');
     const paras = [...root.querySelectorAll('.prayer-text p')];
+    // הצג רק את הנוסח שחל בדיוק עכשיו — הסתר וריאציות שלא חלות היום
+    const appliesNow = (label, nextText) => {
+      const l = stripNikud(label), n = stripNikud(nextText || '');
+      if (l.includes('בקיץ')) return !i.isWinterGashem && !i.isTalUMatarIsrael;
+      if (l.includes('בחורף')) return i.isWinterGashem || i.isTalUMatarIsrael;
+      if (l.includes('בראש חודש') || l.includes('ראש חודש')) return i.isRoshChodesh;
+      if (l.includes('בחנוכה')) return i.isChanukah;
+      if (l.includes('בפורים')) return i.isPurim;
+      if (l.includes('בצום') || l.includes('בתענית')) return i.isTaanit;
+      if (l.includes('בעשרת ימי תשובה')) return i.isAseretYemeiTeshuva;
+      if (l.includes('בשבת')) return i.isShabbat;
+      if (l.includes('ביום טוב') || l.includes('בחג')) return i.isYomTov;
+      if (l.includes('בחול המועד')) return i.isCholHaMoedPesach || i.isCholHaMoedSukkot;
+      if (n.includes('ותן טל ומטר') || n.includes('ברך עלינו')) return i.isTalUMatarIsrael;
+      if (n.includes('ותן ברכה')) return !i.isTalUMatarIsrael;
+      return true;
+    };
+    root.querySelectorAll('.section-instruction').forEach((el) => {
+      el.textContent = el.textContent
+        .replace('משיב הרוח/מוריד הטל', stripNikud(t.MASHIV_HARUACH))
+        .replace('ותן טל ומטר/ברכנו', i.isTalUMatarIsrael ? 'ותן טל ומטר' : 'ברכנו');
+    });
+    paras.forEach((p, idx) => {
+      const plain = stripNikud(p.textContent);
+      // תוספות שלא נצרכות היום — מוסתרות לגמרי מהטקסט הסטטי
+      if (!t.YAALEH_VEYAVO && plain.includes('יעלה ויבוא') && plain.length < 900) { p.style.display = 'none'; return; }
+      if (!t.AL_HANISIM && plain.includes('על הניסים ועל הפורקן')) { p.style.display = 'none'; return; }
+      if (!t.ANENU && plain.includes('עננו') && plain.includes('ביום צום')) { p.style.display = 'none'; return; }
+      if (!t.NACHEM && plain.includes('נחם') && plain.includes('אבלה וחרבה')) { p.style.display = 'none'; return; }
+      // פסקה משולבת קיץ+חורף — השאר רק את הנוסח של עכשיו
+      if (plain.includes('בקיץ') && plain.includes('בחורף') && plain.length < 120) {
+        p.textContent = state.showNikud ? t.MASHIV_HARUACH : stripNikud(t.MASHIV_HARUACH);
+        p.classList.add('season-current');
+        return;
+      }
+      const isLabel = p.classList.contains('ins') || /^ב(קיץ|חורף|ראש חודש|חנוכה|פורים|צום|תענית|שבת|יום טוב|חול המועד)/.test(plain.trim());
+      if (isLabel && plain.length < 80) {
+        const next = paras[idx + 1];
+        if (!appliesNow(plain, next ? next.textContent : '')) {
+          p.style.display = 'none';
+          if (next && !next.classList.contains('ins')) next.style.display = 'none';
+        } else {
+          p.style.display = 'none'; // התווית מיותרת כשהנוסח הנכון מוצג
+        }
+      }
+    });
     const findPara = (anchors, fromEnd) => {
       const list = fromEnd ? [...paras].reverse() : paras;
       return list.find((p) => {

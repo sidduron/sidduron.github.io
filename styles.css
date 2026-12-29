@@ -1183,3 +1183,172 @@ button.insertion-chip { cursor: pointer; font-family: var(--font-ui); }
   .app-header, .floating-toolbar, .quick-nav, .prayer-nav-footer,
   .insertions-box, .source-note, .section-edit-btn { display: none !important; }
 }
+
+/* ===== הרחבות: נוסחים, קריאה, מובייל, טולטיפים וזמן תפילה ===== */
+:root {
+  --instruction-color: var(--text-muted);
+  --instruction-size: 15px;
+  --prayer-paragraph-spacing: 0.55em;
+  --prayer-align: right;
+  --prayer-weight: 400;
+}
+button, select, input, summary { touch-action: manipulation; }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.nusach-selector {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+  width: min(680px, 100%); margin: 14px auto 4px;
+}
+.nusach-selector button {
+  min-height: 46px; padding: 8px 4px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.nusach-selector button.active {
+  background: var(--accent); color: #161205; border-color: var(--accent);
+}
+.coverage-note {
+  width: min(820px, 100%); margin: 10px auto 0; color: var(--text-muted);
+  font-size: 13px; line-height: 1.55; text-align: center;
+}
+.zmanim-details { width: min(980px, 100%); margin: 8px auto 0; text-align: center; }
+.zmanim-details summary {
+  display: inline-flex; min-height: 44px; align-items: center; cursor: pointer;
+  color: var(--accent); font-weight: 700; padding: 6px 14px;
+}
+.all-zmanim, .jewish-info {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px; width: min(980px, 100%); margin: 10px auto 0;
+}
+.info-card {
+  display: flex; flex-direction: column; gap: 3px; padding: 10px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  text-align: center; min-width: 0;
+}
+.info-card small { color: var(--text-muted); }
+.info-card strong { overflow-wrap: anywhere; line-height: 1.35; }
+.reader-bar {
+  position: sticky; top: var(--header-h); z-index: 90;
+  display: flex; align-items: stretch; gap: 6px;
+  width: min(var(--content-max), 100%); margin: 0 auto; padding: 8px 0;
+  background: var(--bg);
+}
+.reader-nav-btn {
+  flex: 0 0 48px; min-height: 52px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text); font-size: 24px; cursor: pointer;
+}
+.reader-nav-btn.active { color: var(--accent); border-color: var(--accent); }
+.reader-select-wrap {
+  flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px;
+}
+.reader-select-wrap span { font-size: 12px; color: var(--text-muted); font-weight: 700; }
+.reader-select {
+  width: 100%; min-height: 52px; padding: 8px 12px; border-radius: 12px;
+  border: 1px solid var(--accent); background: var(--surface); color: var(--text);
+  font: inherit; font-size: 17px; font-weight: 700;
+}
+.prayer-time-banner {
+  width: min(var(--content-max), 100%); margin: 4px auto 10px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
+  line-height: 1.6; font-weight: 600;
+}
+.prayer-time-banner.open { border-color: #2f9e5f; }
+.prayer-time-banner.late, .prayer-time-banner.out { border-color: var(--danger); }
+.prayer-time-banner.early { border-color: #d99a16; }
+.prayer-section { content-visibility: auto; contain-intrinsic-size: auto 700px; }
+.prayer-text {
+  text-align: var(--prayer-align); font-weight: var(--prayer-weight);
+}
+.prayer-text p { margin-block: var(--prayer-paragraph-spacing); }
+.section-instruction, .prayer-text p.ins {
+  font-size: var(--instruction-size) !important;
+  color: var(--instruction-color) !important;
+  line-height: 1.55; min-height: 0;
+}
+.appearance-preview {
+  border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+  background: var(--bg); color: var(--text); font-family: var(--font-prayer);
+  font-size: var(--prayer-size); line-height: var(--prayer-line-height);
+  letter-spacing: var(--prayer-letter-spacing); text-align: var(--prayer-align);
+  font-weight: var(--prayer-weight); max-height: 220px; overflow: auto;
+}
+.appearance-preview p { margin-block: var(--prayer-paragraph-spacing); }
+.appearance-preview p.ins {
+  font-size: var(--instruction-size); color: var(--instruction-color);
+  font-family: var(--font-ui); font-weight: 600;
+}
+.color-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px;
+}
+.color-grid label {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 48px; padding: 6px 10px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface);
+}
+.color-grid input[type="color"] {
+  width: 46px; height: 38px; padding: 0; border: 0; background: none; cursor: pointer;
+}
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.manual-location {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px;
+}
+.manual-location .form-input:nth-child(3), .manual-location button { grid-column: 1 / -1; }
+.app-tooltip {
+  position: fixed; z-index: 300; max-width: min(320px, calc(100vw - 16px));
+  padding: 8px 11px; border-radius: 10px; background: #111827; color: #fff;
+  border: 1px solid rgba(255,255,255,.22); box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  font-size: 14px; line-height: 1.4; pointer-events: none; text-align: center;
+}
+.time-warning-card { border: 2px solid #d99a16; }
+.time-warning-body { font-size: 18px; line-height: 1.65; }
+.time-warning-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.time-warning-actions button { min-height: 54px; font-size: 17px; }
+.icon-btn, .tool-btn, .drawer-tab, .chip-btn, .secondary-btn, .primary-btn,
+.danger-btn, .link-btn, .quick-chip, .drawer-item { min-height: 44px; }
+.form-select, .form-input, .form-textarea, .editor-textarea { min-height: 48px; }
+input[type="range"] { min-height: 44px; }
+input[type="checkbox"] { width: 26px; height: 26px; flex: 0 0 auto; }
+.toggle-row { min-height: 52px; }
+@media (max-width: 720px) {
+  :root { --header-h: 56px; }
+  body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .app-header { padding-inline: max(6px, env(safe-area-inset-left)); }
+  .brand-logo { width: 27px; height: 27px; }
+  .header-actions .icon-btn { min-width: 40px; padding-inline: 5px; }
+  .nusach-selector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .nusach-selector button { min-height: 48px; font-size: 16px; }
+  .reader-bar { gap: 5px; padding-block: 6px; }
+  .reader-nav-btn { flex-basis: 44px; }
+  .reader-select { font-size: 16px; }
+  .quick-nav { scrollbar-width: none; }
+  .quick-nav::-webkit-scrollbar { display: none; }
+  .modal { align-items: flex-end; padding: 0; }
+  .modal-card, .modal-lg {
+    width: 100%; max-width: none; max-height: 92dvh; margin: 0;
+    border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom);
+  }
+  .side-drawer { width: min(92vw, 380px); }
+  .two-col { grid-template-columns: 1fr; }
+  .time-warning-actions { grid-template-columns: 1fr; }
+  .prayer-grid { grid-template-columns: 1fr; }
+  .all-zmanim, .jewish-info { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 380px) {
+  .header-actions .icon-btn { min-width: 36px; }
+  #headerSubtitle { display: none; }
+  .reader-nav-btn { flex-basis: 40px; }
+  .all-zmanim, .jewish-info { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 900px) {
+  .prayer-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+@media print {
+  .reader-bar, .prayer-time-banner, .app-tooltip { display: none !important; }
+  .prayer-section { content-visibility: visible; }
+}

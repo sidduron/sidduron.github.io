@@ -74,8 +74,9 @@
     return 'ה׳' + out;
   }
 
-  function parseHebrewParts(date) {
+  function parseHebrewParts(date, tz) {
     const fmt = new Intl.DateTimeFormat('en-US-u-ca-hebrew', {
+      timeZone: tz || 'Asia/Jerusalem',
       day: 'numeric',
       month: 'long',
       year: 'numeric'
@@ -154,7 +155,7 @@
 
   function chanukahDay(date, h) {
     for (let offset = 0; offset < 8; offset++) {
-      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate() - offset);
+      const d = new Date(date.getTime() - offset * 86400000);
       const p = parseHebrewParts(d);
       if (p.month === 'Kislev' && p.day === 25) return offset + 1;
     }
@@ -165,7 +166,7 @@
     if (h.month === 'Tevet' && h.day <= 3) {
       // Check how many days have elapsed since 25 Kislev
       for (let offset = 0; offset < 8; offset++) {
-        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate() - offset);
+        const d = new Date(date.getTime() - offset * 86400000);
         const p = parseHebrewParts(d);
         if (p.month === 'Kislev' && p.day === 25) return true;
       }
@@ -173,10 +174,12 @@
     return false;
   }
 
-  function getHalachicInfo(inputDate) {
-    const date = inputDate ? new Date(inputDate.getFullYear(), inputDate.getMonth(), inputDate.getDate(), 12, 0, 0) : new Date();
-    const h = parseHebrewParts(date);
-    const dow = date.getDay(); // 0=Sun..6=Sat
+  function getHalachicInfo(inputDate, tz) {
+    const zone = tz || 'Asia/Jerusalem';
+    const civil = civilDateInTZ(inputDate || new Date(), zone);
+    const date = new Date(civil.getTime());
+    const h = parseHebrewParts(date, zone);
+    const dow = date.getUTCDay(); // 0=Sun..6=Sat, civil date in zone
     const leap = isHebrewLeapYear(h.year);
     const isShabbat = dow === 6;
     const isFriday = dow === 5;
@@ -255,6 +258,13 @@
       (h.month === 'Tishri' && h.day >= 9) || (h.month === 'Shevat' && h.day === 15) ||
       (h.month === 'Elul' && h.day === 29) || isPurimKatan || isLagBaOmer || isTuBiShvat || isPesachSheni || isErevYomKippur;
 
+    const isYomTov = isRoshHashanah || isYomKippur || isShavuot || isShminiAtzeret ||
+      (h.month === 'Nisan' && (h.day === 15 || h.day === 21)) ||
+      (h.month === 'Tishri' && h.day === 15);
+    const isErevYomTov = isErevRoshHashana || isErevYomKippur ||
+      (h.month === 'Nisan' && (h.day === 14 || h.day === 20)) ||
+      (h.month === 'Sivan' && h.day === 5) ||
+      (h.month === 'Tishri' && (h.day === 14 || h.day === 21));
     const badges = [];
     badges.push({ label: isWinterGashem ? 'משיב הרוח ומוריד הגשם' : 'מוריד הטל', highlight: false });
     badges.push({ label: isTalUMatarIsrael ? 'ותן טל ומטר לברכה' : 'ברכנו (ותן ברכה)', highlight: false });
@@ -292,7 +302,7 @@
       weekdayHe: WEEKDAYS_HE[dow],
       hebrew: h,
       formattedHebrew: `${WEEKDAYS_HE[dow]}, ${h.dayHe} ב${h.monthHe} ${h.yearHe}`,
-      formattedGreg: date.toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' }),
+      formattedGreg: date.toLocaleDateString('he-IL', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }),
       isShabbat,
       isFriday,
       isRoshChodesh,
@@ -330,6 +340,8 @@
       isHallelFull,
       isHallelHalf,
       isBirkatHalevana,
+      isYomTov,
+      isErevYomTov,
       noTachanun,
       badges
     };
@@ -381,34 +393,274 @@
     }
   }
 
-  function calculateZmanim(date, loc) {
-    const location = loc || DEFAULT_LOCATION;
-    const d = date || new Date();
-    const tz = location.tz || 'Asia/Jerusalem';
-    // Slight elevation adjustment for sunrise/sunset zenith
-    const elevAdj = location.elev ? 0.0347 * Math.sqrt(Math.max(0, location.elev)) : 0;
-    const sunrise = calcSunTimeUTCMinutes(d, location.lat, location.lon, 90.833 + elevAdj, true);
-    const sunset = calcSunTimeUTCMinutes(d, location.lat, location.lon, 90.833 + elevAdj, false);
-    const alos = calcSunTimeUTCMinutes(d, location.lat, location.lon, 106.1, true); // 16.1 deg
-    const tzais = calcSunTimeUTCMinutes(d, location.lat, location.lon, 98.5, false); // 8.5 deg
-    const shaah = (sunrise != null && sunset != null) ? (sunset - sunrise) / 12 : 60;
-    const sofShemaGra = sunrise != null ? sunrise + shaah * 3 : null;
-    const sofTefilaGra = sunrise != null ? sunrise + shaah * 4 : null;
-    const chatzot = sunrise != null ? sunrise + shaah * 6 : null;
-    const minchaGedola = sunrise != null ? sunrise + shaah * 6.5 : null;
-    const plag = sunrise != null ? sunrise + shaah * 10.75 : null;
+  function civilDateInTZ(date, tz) {
+    const zone = tz || 'Asia/Jerusalem';
+    const p = {};
+    for (const x of new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(date)) p[x.type] = x.value;
+    return new Date(Date.UTC(+p.year, +p.month - 1, +p.day, 12));
+  }
+  const addDaysUTC = (d, n) => new Date(d.getTime() + n * 86400000);
+  const ymdKey = (d) => d.toISOString().slice(0, 10);
 
-    return [
-      { id: 'alos', name: 'עלות השחר', time: formatMinutesInTZ(d, alos, tz) },
-      { id: 'sunrise', name: 'הנץ החמה', time: formatMinutesInTZ(d, sunrise, tz) },
-      { id: 'shema', name: 'סוף ק"ש גר"א', time: formatMinutesInTZ(d, sofShemaGra, tz) },
-      { id: 'tefila', name: 'סוף תפילה', time: formatMinutesInTZ(d, sofTefilaGra, tz) },
-      { id: 'chatzot', name: 'חצות היום', time: formatMinutesInTZ(d, chatzot, tz) },
-      { id: 'mincha', name: 'מנחה גדולה', time: formatMinutesInTZ(d, minchaGedola, tz) },
-      { id: 'plag', name: 'פלג המנחה', time: formatMinutesInTZ(d, plag, tz) },
-      { id: 'sunset', name: 'שקיעה', time: formatMinutesInTZ(d, sunset, tz) },
-      { id: 'tzais', name: 'צאת הכוכבים', time: formatMinutesInTZ(d, tzais, tz) }
+  function instantFromUTCMinutes(civil, utcMinutes) {
+    if (utcMinutes == null || Number.isNaN(utcMinutes)) return null;
+    return new Date(Date.UTC(civil.getUTCFullYear(), civil.getUTCMonth(), civil.getUTCDate()) +
+      Math.round(utcMinutes * 60000));
+  }
+  function formatInstant(instant, tz) {
+    if (!instant) return '--:--';
+    return new Intl.DateTimeFormat('he-IL', {
+      timeZone: tz || 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).format(instant);
+  }
+
+  function calculateZmanim(date, loc, opts) {
+    const location = loc || DEFAULT_LOCATION;
+    const tz = location.tz || 'Asia/Jerusalem';
+    const civil = civilDateInTZ(date || new Date(), tz);
+    const base = new Date(civil.getUTCFullYear(), civil.getUTCMonth(), civil.getUTCDate(), 12);
+    const elevAdj = location.elev ? 0.0347 * Math.sqrt(Math.max(0, location.elev)) : 0;
+    const sun = (zenith, rise) => calcSunTimeUTCMinutes(base, location.lat, location.lon, zenith, rise);
+    const sunrise = sun(90.833 + elevAdj, true);
+    const sunset = sun(90.833 + elevAdj, false);
+    const alos161 = sun(106.1, true);
+    const misheyakir = sun(101.5, true);
+    const tzais85 = sun(98.5, false);
+    const tzais7083 = sun(97.083, false);
+    const shaahGra = (sunrise != null && sunset != null) ? (sunset - sunrise) / 12 : 60;
+    const alos72 = sunrise != null ? sunrise - 72 : null;
+    const tzais72 = sunset != null ? sunset + 72 : null;
+    const tzais42 = sunset != null ? sunset + 42 : null;
+    const shaahMa = (alos72 != null && tzais72 != null) ? (tzais72 - alos72) / 12 : shaahGra;
+    const at = (start, hours, shaah) => start == null ? null : start + shaah * hours;
+    const rows = [
+      ['alos', 'עלות השחר (16.1°)', alos161, true],
+      ['alos72', 'עלות השחר (72 דק׳)', alos72, false],
+      ['misheyakir', 'משיכיר', misheyakir, false],
+      ['sunrise', 'הנץ החמה', sunrise, true],
+      ['shemaMa', 'סוף ק״ש מגן אברהם', at(alos72, 3, shaahMa), false],
+      ['shema', 'סוף ק״ש גר״א', at(sunrise, 3, shaahGra), true],
+      ['tefilaMa', 'סוף תפילה מגן אברהם', at(alos72, 4, shaahMa), false],
+      ['tefila', 'סוף תפילה גר״א', at(sunrise, 4, shaahGra), true],
+      ['chatzot', 'חצות היום', at(sunrise, 6, shaahGra), true],
+      ['minchaGedola', 'מנחה גדולה', at(sunrise, 6.5, shaahGra), true],
+      ['minchaKetana', 'מנחה קטנה', at(sunrise, 9.5, shaahGra), false],
+      ['plag', 'פלג המנחה', at(sunrise, 10.75, shaahGra), true],
+      ['sunset', 'שקיעה', sunset, true],
+      ['tzais7083', 'צאת הכוכבים (7.083°)', tzais7083, false],
+      ['tzais', 'צאת הכוכבים (8.5°)', tzais85, true],
+      ['tzais42', 'צאת הכוכבים (42 דק׳)', tzais42, false],
+      ['tzais72', 'צאת הכוכבים (72 דק׳ / רבנו תם)', tzais72, false],
+      ['chatzotNight', 'חצות הלילה', (sunrise != null && sunset != null) ? (sunset + sunrise + 1440) / 2 : null, false]
     ];
+    return rows.map(([id, name, mins, main]) => {
+      const instant = instantFromUTCMinutes(civil, mins);
+      return { id, name, time: formatInstant(instant, tz), instant, main };
+    });
+  }
+  function zmanimMap(date, loc) {
+    const map = {};
+    for (const z of calculateZmanim(date, loc)) map[z.id] = z;
+    return map;
+  }
+
+  // ---- פרשת השבוע (ארץ ישראל) ----
+  const PARSHIOT = ['בראשית','נח','לך לך','וירא','חיי שרה','תולדות','ויצא','וישלח','וישב','מקץ','ויגש','ויחי','שמות','וארא','בא','בשלח','יתרו','משפטים','תרומה','תצוה','כי תשא','ויקהל','פקודי','ויקרא','צו','שמיני','תזריע','מצורע','אחרי מות','קדושים','אמור','בהר','בחוקותי','במדבר','נשא','בהעלותך','שלח','קרח','חקת','בלק','פינחס','מטות','מסעי','דברים','ואתחנן','עקב','ראה','שופטים','כי תצא','כי תבוא','נצבים','וילך','האזינו','וזאת הברכה'];
+  const hebDateCache = new Map();
+  function findHebrewDate(year, month, day) {
+    const key = year + '|' + month + '|' + day;
+    if (hebDateCache.has(key)) return hebDateCache.get(key);
+    const approx = month === 'Tishri'
+      ? new Date(Date.UTC(year - 3761, 8, 20, 12))
+      : new Date(Date.UTC(year - 3760, 3, 15, 12));
+    for (let i = -90; i <= 90; i++) {
+      const d = addDaysUTC(approx, i), h = parseHebrewParts(d);
+      if (h.year === year && h.month === month && h.day === day) {
+        hebDateCache.set(key, d); return d;
+      }
+    }
+    throw new Error('Hebrew date not found: ' + key);
+  }
+  function specialShabbat(h) {
+    const m = h.month, d = h.day;
+    if (m === 'Tishri' && (d === 1 || d === 2)) return 'ראש השנה';
+    if (m === 'Tishri' && d === 10) return 'יום הכיפורים';
+    if (m === 'Tishri' && d >= 15 && d <= 22) return d === 22 ? 'שמיני עצרת / שמחת תורה' : 'סוכות / חול המועד סוכות';
+    if (m === 'Nisan' && d >= 15 && d <= 21) return (d === 15 || d === 21) ? 'פסח' : 'חול המועד פסח';
+    if (m === 'Sivan' && d === 6) return 'שבועות';
+    return null;
+  }
+  const sedraCache = new Map();
+  function scheduleForYear(y) {
+    if (sedraCache.has(y)) return sedraCache.get(y);
+    const rh = findHebrewDate(y, 'Tishri', 1);
+    const pesach = findHebrewDate(y, 'Nisan', 15);
+    const nextRh = findHebrewDate(y + 1, 'Tishri', 1);
+    const leap = isHebrewLeapYear(y), dbl = new Set();
+    if (!leap) {
+      if (!(rh.getUTCDay() === 4 && pesach.getUTCDay() === 0)) dbl.add(21);
+      dbl.add(26); dbl.add(28);
+      if (pesach.getUTCDay() !== 6) dbl.add(31);
+    }
+    if (!(leap && (rh.getUTCDay() === 4 || pesach.getUTCDay() === 6))) dbl.add(41);
+    if (nextRh.getUTCDay() === 4 || nextRh.getUTCDay() === 6) dbl.add(50);
+    const readings = [];
+    for (let i = 0; i < 53; i++) {
+      if (dbl.has(i)) { readings.push([i, i + 1]); i++; } else readings.push([i]);
+    }
+    const st = findHebrewDate(y, 'Tishri', 22);
+    let d = addDaysUTC(st, ((6 - st.getUTCDay() + 7) % 7) || 7);
+    const end = findHebrewDate(y + 1, 'Tishri', 15), map = new Map();
+    let idx = 0;
+    for (; d < end; d = addDaysUTC(d, 7)) {
+      if (specialShabbat(parseHebrewParts(d))) continue;
+      map.set(ymdKey(d), readings[idx++]);
+    }
+    sedraCache.set(y, map);
+    return map;
+  }
+  function parashaForShabbat(sat) {
+    const h = parseHebrewParts(sat), special = specialShabbat(h);
+    if (special) return { shabbatDate: ymdKey(sat), hebrew: h, isHoliday: true, name: special };
+    const y = (h.month === 'Tishri' && h.day <= 14) ? h.year - 1 : h.year;
+    const r = scheduleForYear(y).get(ymdKey(sat)) || [];
+    return { shabbatDate: ymdKey(sat), hebrew: h, isHoliday: false,
+             nums: r.map((i) => i + 1), name: r.map((i) => PARSHIOT[i]).join('–') };
+  }
+  function getParasha(date, tz) {
+    const civil = civilDateInTZ(date || new Date(), tz || 'Asia/Jerusalem');
+    const sat = addDaysUTC(civil, (6 - civil.getUTCDay() + 7) % 7);
+    const current = parashaForShabbat(sat);
+    let nextRegular = current;
+    for (let i = 1; nextRegular.isHoliday && i <= 3; i++) {
+      nextRegular = parashaForShabbat(addDaysUTC(sat, 7 * i));
+    }
+    return Object.assign({}, current, { nextRegular });
+  }
+
+  // ---- דף יומי ----
+  const TRACTATES = [['ברכות',63],['שבת',156],['עירובין',104],['פסחים',120],['שקלים',21],['יומא',87],['סוכה',55],['ביצה',39],['ראש השנה',34],['תענית',30],['מגילה',31],['מועד קטן',28],['חגיגה',26],['יבמות',121],['כתובות',111],['נדרים',90],['נזיר',65],['סוטה',48],['גיטין',89],['קידושין',81],['בבא קמא',118],['בבא מציעא',118],['בבא בתרא',175],['סנהדרין',112],['מכות',23],['שבועות',48],['עבודה זרה',75],['הוריות',13],['זבחים',119],['מנחות',109],['חולין',141],['בכורות',60],['ערכין',33],['תמורה',33],['כריתות',27],['מעילה',21],['קינים',3,23],['תמיד',8,26],['מידות',4,34],['נידה',72]];
+  function getDafYomi(date, tz) {
+    const civil = civilDateInTZ(date || new Date(), tz || 'Asia/Jerusalem');
+    const days = Math.floor((Date.UTC(civil.getUTCFullYear(), civil.getUTCMonth(), civil.getUTCDate()) -
+      Date.UTC(2020, 0, 5)) / 86400000);
+    let idx = ((days % 2711) + 2711) % 2711;
+    const dayInCycle = idx + 1, cycle = 14 + Math.floor(days / 2711);
+    for (const entry of TRACTATES) {
+      const tractate = entry[0], count = entry[1], start = entry[2] || 2;
+      if (idx < count) {
+        const daf = start + idx;
+        return { cycle, dayInCycle, tractate, daf,
+                 dafHe: numToHebrewYear(5000 + daf).replace('ה׳', ''),
+                 label: tractate + ' ' + daf };
+      }
+      idx -= count;
+    }
+    return null;
+  }
+
+  // ---- מולד ----
+  const MOLAD_MONTHS = ['Tishri','Heshvan','Kislev','Tevet','Shevat','Adar I','Adar II','Nisan','Iyar','Sivan','Tamuz','Av','Elul'];
+  function moladOrder(year) {
+    return isHebrewLeapYear(year) ? MOLAD_MONTHS
+      : MOLAD_MONTHS.filter((m) => m !== 'Adar I').map((m) => m === 'Adar II' ? 'Adar' : m);
+  }
+  function moladFor(year, month) {
+    const offset = moladOrder(year).indexOf(month);
+    if (offset < 0) return null;
+    const months = Math.floor((235 * year - 234) / 19) + offset;
+    const parts = months * 765433 + (25920 + 5 * 1080 + 204);
+    const weekday = Math.floor(parts / 25920) % 7, rem = parts % 25920;
+    const hours = Math.floor(rem / 1080), ch = rem % 1080;
+    const minutes = Math.floor(ch / 18), chalakim = ch % 18;
+    return {
+      year, month, monthHe: HEBREW_MONTH_LABELS[month], weekday,
+      weekdayHe: WEEKDAYS_HE[weekday], hoursFrom18: hours, minutes, chalakim,
+      civilWeekday: (weekday + (hours >= 6 ? 0 : 6)) % 7,
+      civilTime: String((18 + hours) % 24).padStart(2, '0') + ':' + String(minutes).padStart(2, '0'),
+      label: 'מולד ' + HEBREW_MONTH_LABELS[month] + ': ' + WEEKDAYS_HE[weekday] + ', ' +
+        hours + ' שעות, ' + minutes + ' דקות ו־' + chalakim + ' חלקים (מ־18:00)'
+    };
+  }
+  function getMoladim(date, tz) {
+    const h = parseHebrewParts(civilDateInTZ(date || new Date(), tz || 'Asia/Jerusalem'));
+    const order = moladOrder(h.year), i = order.indexOf(h.month);
+    const next = i + 1 < order.length ? moladFor(h.year, order[i + 1]) : moladFor(h.year + 1, 'Tishri');
+    return { current: moladFor(h.year, h.month), next };
+  }
+
+  // ---- הדלקת נרות והבדלה לשבת הקרובה ----
+  function getShabbatTimes(date, loc, opts) {
+    const location = loc || DEFAULT_LOCATION;
+    const tz = location.tz || 'Asia/Jerusalem';
+    const o = opts || {};
+    const candleMinutes = o.candleMinutes != null ? o.candleMinutes : 18;
+    const havdalahDegrees = o.havdalahDegrees != null ? o.havdalahDegrees : 8.5;
+    const civil = civilDateInTZ(date || new Date(), tz);
+    const sat = addDaysUTC(civil, (6 - civil.getUTCDay() + 7) % 7);
+    const fri = addDaysUTC(sat, -1);
+    const sea = Object.assign({}, location, { elev: 0 });
+    const friZ = zmanimMap(fri, sea), satZ = zmanimMap(sat, sea);
+    const sunset = friZ.sunset.instant;
+    const candle = sunset
+      ? new Date(Math.floor((sunset.getTime() - candleMinutes * 60000) / 60000) * 60000) : null;
+    const havRaw = calcSunTimeUTCMinutes(
+      new Date(sat.getUTCFullYear(), sat.getUTCMonth(), sat.getUTCDate(), 12),
+      sea.lat, sea.lon, 90 + havdalahDegrees, false);
+    const havInstant = instantFromUTCMinutes(sat, havRaw);
+    const havdalah = havInstant
+      ? new Date(Math.ceil(havInstant.getTime() / 60000) * 60000) : null;
+    return {
+      fridayDate: ymdKey(fri), shabbatDate: ymdKey(sat), candleMinutes, havdalahDegrees,
+      sunset: formatInstant(sunset, tz), candleLighting: formatInstant(candle, tz),
+      havdalah: formatInstant(havdalah, tz),
+      candleInstant: candle, havdalahInstant: havdalah,
+      parasha: parashaForShabbat(sat)
+    };
+  }
+
+  // ---- שעון קיץ / חורף ----
+  function tzOffsetMinutes(date, tz) {
+    const p = {};
+    for (const x of new Intl.DateTimeFormat('en-US', {
+      timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }).formatToParts(date)) p[x.type] = x.value;
+    return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) -
+      date.getTime()) / 60000);
+  }
+  function getDstInfo(date, tz) {
+    const zone = tz || 'Asia/Jerusalem';
+    const now = date || new Date();
+    const y = now.getUTCFullYear(), offset = tzOffsetMinutes(now, zone);
+    const standard = Math.min(
+      tzOffsetMinutes(new Date(Date.UTC(y, 0, 15, 12)), zone),
+      tzOffsetMinutes(new Date(Date.UTC(y, 6, 15, 12)), zone));
+    let lo = now.getTime(), hi = null;
+    for (let t = lo + 6 * 3600000; t < lo + 370 * 86400000; t += 6 * 3600000) {
+      if (tzOffsetMinutes(new Date(t), zone) !== offset) { hi = t; break; }
+      lo = t;
+    }
+    let nextTransition = null;
+    if (hi) {
+      while (hi - lo > 60000) {
+        const mid = lo + Math.floor((hi - lo) / 120000) * 60000;
+        if (tzOffsetMinutes(new Date(mid), zone) === offset) lo = mid; else hi = mid;
+      }
+      nextTransition = new Date(hi);
+    }
+    const isDST = offset > standard;
+    return {
+      tz: zone, offsetMinutes: offset, isDST,
+      label: isDST ? 'שעון קיץ' : 'שעון חורף',
+      nextTransition,
+      nextLabel: nextTransition
+        ? new Intl.DateTimeFormat('he-IL', { timeZone: zone, day: 'numeric', month: 'long',
+            hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(nextTransition)
+        : ''
+    };
   }
 
   function stripNikud(text) {
@@ -420,6 +672,15 @@
     DEFAULT_LOCATION,
     getHalachicInfo,
     calculateZmanim,
+    zmanimMap,
+    getParasha,
+    getDafYomi,
+    getMoladim,
+    moladFor,
+    getShabbatTimes,
+    getDstInfo,
+    civilDateInTZ,
+    formatInstant,
     formatOmerText,
     stripNikud
   };

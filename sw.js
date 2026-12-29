@@ -1,4 +1,4 @@
-const CACHE_NAME = 'siddur-edot-v3';
+const CACHE_NAME = 'siddur-all-nusachim-v4';
 const ASSETS = [
   './',
   './index.html',

@@ -1718,3 +1718,13 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
   }
   .prayer-text { text-align: justify; }
 }
+
+/* שם מלא תמיד, בלי שלוש נקודות */
+.brand-title, .brand-subtitle {
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  max-width: none !important;
+  line-height: 1.15;
+}
+@media (max-width: 430px) { .brand-title { font-size: 15px; } }

@@ -1282,7 +1282,7 @@
       syncSpeed(); saveState(); toast('מהירות גלילה: ' + state.scrollSpeed);
     });
     $('btnWakeLock').addEventListener('click', () => {
-      if (wakeLock) { const wl = wakeLock; wakeLock = null; $('btnWakeLock')?.classList.remove('active'); wl.release(); toast('שמירת מסך בוטלה'); }
+      if (wakeLock) { const wl = wakeLock; wakeLock = null; $('btnWakeLock')?.classList.remove('active'); $('btnWakeLock')?.blur(); wl.release(); toast('שמירת מסך בוטלה'); }
       else requestWakeLock();
     });
     $('btnScrollTop').addEventListener('click', () => { gotoLockUntil = 0; gotoTargetId = null; window.scrollTo({ top: 0, behavior: window.scrollY > 3000 ? 'instant' : 'smooth' }); });

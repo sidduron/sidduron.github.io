@@ -1728,3 +1728,4 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
   line-height: 1.15;
 }
 @media (max-width: 430px) { .brand-title { font-size: 15px; } }
+#btnWakeLock:not(.active) { background: transparent !important; color: inherit !important; box-shadow: none !important; }

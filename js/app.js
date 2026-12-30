@@ -576,7 +576,7 @@
     const st = prayerTimeStatus(id);
     if (!st) return false;
     const thresholdMs = Number(state.warningThreshold || 0) * 60000;
-    const shouldWarn = st.state !== 'open' || st.diff <= thresholdMs;
+    const shouldWarn = st.state === 'late' || st.state === 'early';
     if (!shouldWarn) return false;
     const key = state.nusach + ':' + id + ':' + st.state + ':' +
       SiddurCalendar.civilDateInTZ(currentDate(), location().tz).toISOString().slice(0, 10);
@@ -849,6 +849,7 @@
     setTimeout(fix, 350);
   }
   function openPrayer(id, sectionId, opts) {
+    if (!window.__siddurBackPushed) { history.pushState({ siddur: 'prayer' }, ''); window.__siddurBackPushed = true; }
     const p = prayerById(id);
     if (!p) { toast('התפילה אינה קיימת בנוסח ' + NUSACHES[state.nusach].label + ' במקור הפתוח'); return; }
     if (!(opts && opts.skipTimeCheck) && maybeWarnPrayerTime(id, sectionId)) return;
@@ -1546,6 +1547,15 @@
       }
     }, true);
     window.addEventListener('scroll', hideTooltip, { passive: true });
+    window.addEventListener('popstate', () => {
+      window.__siddurBackPushed = false;
+      if (!$('prayerView').classList.contains('hidden')) {
+        $('prayerView').classList.add('hidden');
+        $('homeView').classList.remove('hidden');
+        $('floatingToolbar').classList.add('hidden');
+        history.pushState({ siddur: 'home' }, '');
+      }
+    });
     if ('serviceWorker' in navigator) {
       let refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {

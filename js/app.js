@@ -1093,7 +1093,7 @@
   }
   async function requestWakeLock() {
     try {
-      if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); toast('המסך יישאר דולק'); }
+      if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); $('btnWakeLock')?.classList.add('active'); wakeLock.addEventListener('release', () => { wakeLock = null; $('btnWakeLock')?.classList.remove('active'); }); toast('המסך יישאר דולק'); }
       else toast('הדפדפן אינו תומך בשמירת מסך דולק');
     } catch (e) { toast('לא הצלחתי להשאיר מסך דולק'); }
   }
@@ -1282,7 +1282,7 @@
       syncSpeed(); saveState(); toast('מהירות גלילה: ' + state.scrollSpeed);
     });
     $('btnWakeLock').addEventListener('click', () => {
-      if (wakeLock) { wakeLock.release(); wakeLock = null; toast('שמירת מסך בוטלה'); }
+      if (wakeLock) { const wl = wakeLock; wakeLock = null; $('btnWakeLock')?.classList.remove('active'); wl.release(); toast('שמירת מסך בוטלה'); }
       else requestWakeLock();
     });
     $('btnScrollTop').addEventListener('click', () => { gotoLockUntil = 0; gotoTargetId = null; window.scrollTo({ top: 0, behavior: window.scrollY > 3000 ? 'instant' : 'smooth' }); });
@@ -1529,7 +1529,18 @@
       }
     }, true);
     window.addEventListener('scroll', hideTooltip, { passive: true });
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return; refreshing = true; window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update();
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); });
+        window.addEventListener('online', () => reg.update());
+        setInterval(() => reg.update(), 5 * 60 * 1000);
+      }).catch(() => {});
+    }
   }
   // ---------- התקנת אפליקציה (PWA) ----------
   let deferredInstallPrompt = null, appJustInstalled = false;

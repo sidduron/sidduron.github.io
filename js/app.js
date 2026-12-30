@@ -302,7 +302,7 @@
           if (next && !next.classList.contains('ins')) next.style.display = 'none';
         } else {
           p.style.display = 'none';
-          if (next) next.classList.add('season-current');
+          if (next && /ברך עלינו|ברכנו|משיב הרוח|מוריד הטל/.test(stripNikud(next.textContent))) next.classList.add('season-current');
         }
       }
     });

@@ -34,7 +34,7 @@
   };
   let state = loadState();
   let currentPrayerId = null, editMode = false, editingSection = null;
-  let drawerTab = 'prayers', wakeLock = null, autoScrollTimer = null, searchIndex = null;
+  let drawerTab = 'prayers', wakeLock = null, wakeLockOn = false, autoScrollTimer = null, searchIndex = null;
 
   function sanitizeState(raw) {
     const s = Object.assign({}, DEFAULT_STATE, raw && typeof raw === 'object' ? raw : {});
@@ -1093,7 +1093,7 @@
   }
   async function requestWakeLock() {
     try {
-      if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); $('btnWakeLock')?.classList.add('active'); wakeLock.addEventListener('release', () => { wakeLock = null; $('btnWakeLock')?.classList.remove('active'); }); toast('המסך יישאר דולק'); }
+      if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); $('btnWakeLock')?.classList.add('active'); wakeLock.addEventListener('release', () => { wakeLock = null; wakeLockOn = false; $('btnWakeLock')?.classList.remove('active'); }); toast('המסך יישאר דולק'); }
       else toast('הדפדפן אינו תומך בשמירת מסך דולק');
     } catch (e) { toast('לא הצלחתי להשאיר מסך דולק'); }
   }
@@ -1282,8 +1282,14 @@
       syncSpeed(); saveState(); toast('מהירות גלילה: ' + state.scrollSpeed);
     });
     $('btnWakeLock').addEventListener('click', () => {
-      if (wakeLock) { const wl = wakeLock; wakeLock = null; $('btnWakeLock')?.classList.remove('active'); $('btnWakeLock')?.blur(); wl.release(); toast('שמירת מסך בוטלה'); }
-      else requestWakeLock();
+      wakeLockOn = !wakeLockOn;
+      $('btnWakeLock').classList.toggle('active', wakeLockOn);
+      $('btnWakeLock').blur();
+      if (!wakeLockOn) {
+        const wl = wakeLock; wakeLock = null;
+        if (wl) wl.release();
+        toast('שמירת מסך בוטלה');
+      } else requestWakeLock();
     });
     $('btnScrollTop').addEventListener('click', () => { gotoLockUntil = 0; gotoTargetId = null; window.scrollTo({ top: 0, behavior: window.scrollY > 3000 ? 'instant' : 'smooth' }); });
     $('btnSearchInPrayer').addEventListener('click', () => {

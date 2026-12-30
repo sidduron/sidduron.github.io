@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sidduron-v38';
+const CACHE_NAME = 'sidduron-v39';
 const ASSETS = [
   './',
   './index.html',

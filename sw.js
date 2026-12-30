@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sidduron-v29';
+const CACHE_NAME = 'sidduron-v33';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,9 @@ const ASSETS = [
   './manifest.json',
   './js/calendar.js',
   './js/prayers-data.js',
+  './js/data-ashkenaz.js',
+  './js/data-sefard.js',
+  './js/data-teman.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png',

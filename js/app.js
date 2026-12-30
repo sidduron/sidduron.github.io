@@ -232,6 +232,16 @@
     const nisimKind = i.isChanukah ? 'chanukah' : 'purim';
     const root = $('prayerContent');
     const paras = [...root.querySelectorAll('.prayer-text p')];
+    root.querySelectorAll('.prayer-section').forEach((sec) => {
+      const title = sec.querySelector('.prayer-section-title')?.textContent.trim() || '';
+      sec.querySelectorAll('.prayer-text p.head, .prayer-text .head').forEach((h) => {
+        if (stripNikud(h.textContent).trim() === stripNikud(title).trim()) h.style.display = 'none';
+      });
+      if (title.includes('הוצאת ספר תורה') || title.includes('קריאת התורה')) {
+        const torahDay = [1, 4, 6].includes(i.dow) || i.isRoshChodesh || i.isHoliday || i.isTaanit;
+        if (!torahDay) sec.style.display = 'none';
+      }
+    });
     // הצג רק את הנוסח שחל בדיוק עכשיו — הסתר וריאציות שלא חלות היום
     const appliesNow = (label, nextText) => {
       const l = stripNikud(label), n = stripNikud(nextText || '');
@@ -291,7 +301,8 @@
           p.style.display = 'none';
           if (next && !next.classList.contains('ins')) next.style.display = 'none';
         } else {
-          p.style.display = 'none'; // התווית מיותרת כשהנוסח הנכון מוצג
+          p.style.display = 'none';
+          if (next) next.classList.add('season-current');
         }
       }
     });
@@ -306,23 +317,18 @@
       if (!para || !text) return false;
       const div = document.createElement('div');
       div.className = 'inline-insertion' + (kind ? ' kind-' + kind : '');
-      div.innerHTML = '<span class="inline-insertion-label">' + esc(label) + ' — היום אומרים:</span> ' +
-        '<span class="prayer-insertion">' + esc(state.showNikud ? text : stripNikud(text)) + '</span>';
+      div.innerHTML = '<span class="prayer-insertion">' + esc(state.showNikud ? text : stripNikud(text)) + '</span>';
       para.after(div);
       return true;
     };
+    const hasStatic = (phrase) => paras.some((p) => p.style.display !== 'none' && stripNikud(p.textContent).includes(phrase));
     if (isAmidah) {
-      insertAfter(findPara(['משיב הרוח', 'מוריד הטל', 'מחיה מתים', 'מחיה המתים']),
-        'בברכת גבורות', t.MASHIV_HARUACH, 'season');
-      if (prayerId === 'shacharit' || prayerId === 'mincha' || prayerId === 'arvit') {
-        insertAfter(findPara(['ברכנו', 'ברך עלינו', 'מברך השנים']),
-          'בברכת השנים', t.BARECHENU_INTRO + ' … ' + t.TAL_UMATAR, 'season');
-      }
-      if (t.YAALEH_VEYAVO) {
+      // הנוסח העונתי כבר בתוך העמידה עצמה בצבע — לא מוסיפים הודעה נפרדת
+      if (t.YAALEH_VEYAVO && !hasStatic('יעלה ויבא')) {
         insertAfter(findPara(['רצה', 'המחזיר שכינתו', 'ותחזינה']),
           'יעלה ויבוא', t.YAALEH_VEYAVO, yaalehKind);
       }
-      if (t.AL_HANISIM) {
+      if (t.AL_HANISIM && !hasStatic('על הנסים')) {
         insertAfter(findPara(['מודים', 'הטוב שמך', 'ולך נאה להודות']),
           'על הניסים', t.AL_HANISIM, nisimKind);
       }
@@ -848,7 +854,9 @@
       b.dataset.tooltip = b.title;
       b.addEventListener('click', () => gotoSection(b.dataset.gotoSection));
     });
-    $('sectionSelect').innerHTML = p.sections.map((sec, idx) =>
+    const _i = info();
+    const _torahDay = [1, 4, 6].includes(_i.dow) || _i.isRoshChodesh || _i.isHoliday || _i.isTaanit;
+    $('sectionSelect').innerHTML = p.sections.filter((sec) => _torahDay || !(sec.title.includes('הוצאת ספר תורה') || sec.title.includes('קריאת התורה'))).map((sec, idx) =>
       '<option value="' + esc(sec.id) + '">' + (idx + 1) + '. ' + esc(sec.title) + '</option>').join('');
     if (sectionId) $('sectionSelect').value = sectionId;
     const favKey = state.nusach + ':' + p.id;

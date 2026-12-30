@@ -1699,3 +1699,22 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
   padding: 4px 12px 4px 4px;
 }
 .inline-insertion .prayer-insertion { color: var(--ev, var(--accent)); }
+
+/* מלל התפילה על כל רוחב המסך */
+.prayer-section { width: 100%; box-sizing: border-box; }
+.prayer-text { width: 100%; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 768px) {
+  .prayer-section { padding-left: 10px; padding-right: 10px; border-radius: 0; }
+  #prayerContent, .prayer-view-inner, main { padding-left: 0; padding-right: 0; }
+}
+
+/* כתב התפילה עד פינות המסך, בלי לחתוך מילים */
+@media (max-width: 768px) {
+  .app-main { padding-left: 0; padding-right: 0; max-width: 100%; }
+  .prayer-section {
+    padding-left: 6px; padding-right: 6px;
+    border-left: 0; border-right: 0; border-radius: 0;
+    margin-left: 0; margin-right: 0;
+  }
+  .prayer-text { text-align: justify; }
+}

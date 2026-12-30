@@ -278,6 +278,17 @@
       if (/בפורים אומרים|בימי מרדכי/.test(plain) && !i.isPurim) { p.style.display = 'none'; return; }
       if (/על הנסים ועל הפרקן|על הניסים ועל הפורקן/.test(plain) && !t.AL_HANISIM) { p.style.display = 'none'; return; }
       if (/בעשרת ימי תשובה/.test(plain) && !i.isAseretYemeiTeshuva) { p.style.display = 'none'; return; }
+      if (/בתשעה באב|נחם יהוה אלהינו את אבילי/.test(plain) && !i.isTishaBav) { p.style.display = 'none'; return; }
+      if (/ביום הכיפורים אומרים|ביום כיפור אומרים/.test(plain) && !i.isYomKippur) { p.style.display = 'none'; return; }
+      if (/בראש השנה אומרים/.test(plain) && !i.isRoshHashanah) { p.style.display = 'none'; return; }
+      if (/בפסח אומרים/.test(plain) && !i.isPesach) { p.style.display = 'none'; return; }
+      if (/בסוכות אומרים/.test(plain) && !i.isSukkot) { p.style.display = 'none'; return; }
+      if (/בשבועות אומרים/.test(plain) && !i.isShavuot) { p.style.display = 'none'; return; }
+      if (/בחנוכה ופורים אומרים/.test(plain) && !(i.isChanukah || i.isPurim)) { p.style.display = 'none'; return; }
+      if (/בראש חודש ובחול המועד אומרים|בראש חדש ובחול המועד אומרים/.test(plain) && !(i.isRoshChodesh || i.isCholHaMoedPesach || i.isCholHaMoedSukkot)) { p.style.display = 'none'; return; }
+      if (/^בשבת אומרים/.test(plain.trim()) && !i.isShabbat) { p.style.display = 'none'; return; }
+      if (/^בחול אומרים/.test(plain.trim()) && i.isShabbat) { p.style.display = 'none'; return; }
+      if (/ביום טוב אומרים/.test(plain) && !i.isYomTov) { p.style.display = 'none'; return; }
       if (/במוצאי שבת/.test(plain) && !motzei) { p.style.display = 'none'; return; }
       if (/אתה חוננתנו/.test(plain) && !motzei) { p.style.display = 'none'; return; }
       if (/יעלה ויבא/.test(plain) && !t.YAALEH_VEYAVO) { p.style.display = 'none'; return; }

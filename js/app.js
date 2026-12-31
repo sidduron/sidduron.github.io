@@ -77,6 +77,8 @@
   };
   let state = loadState();
   let currentPrayerId = null, editMode = false, editingSection = null, currentSections = null;
+  // יום שנבחר לתצוגה — תקף לכניסה אחת בלבד (״היום שעבר״), ולא נשמר לשום מקום
+  let viewDay = null;
   let drawerTab = 'prayers', wakeLock = null, wakeLockOn = false, autoScrollTimer = null, searchIndex = null;
 
   function sanitizeState(raw) {
@@ -106,6 +108,10 @@
     if (raw && !raw.appBoldApplied) s.boldText = true;
     s.appBoldApplied = true;
     s.scrollSpeed = Math.max(1, Math.min(60, Number(s.scrollSpeed) || 12));
+    // בחירת יום (סימולטור / "היום שעבר") תקפה לסשן הזה בלבד — לא נטענת מהאחסון,
+    // כדי שתאריך ישן לא יישאר תקוע ולא יעלים את חלון זמן התפילה
+    s.dateOverride = null;
+    s.dateOverrideTemporary = false;
     return s;
   }
   function loadState() {
@@ -124,6 +130,12 @@
   }
   function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
   function currentDate() {
+    if (viewDay) {
+      const d = new Date(viewDay.getTime());
+      const _n = new Date();
+      d.setHours(_n.getHours(), _n.getMinutes(), _n.getSeconds());
+      return d;
+    }
     if (state.dateOverride) {
       const d = new Date(state.dateOverride + 'T12:00:00'); const _n = new Date(); d.setHours(_n.getHours(), _n.getMinutes(), _n.getSeconds());
       if (!isNaN(d)) return d;
@@ -134,7 +146,7 @@
   // היום היהודי מתחיל מהלילה: מהשקיעה התאריך העברי מתחלף
   function jewishDate() {
     const now = currentDate();
-    if (state.dateOverride) return now;
+    if (state.dateOverride || viewDay) return now;
     try {
       const z = SiddurCalendar.zmanimMap(now, location());
       if (z.sunset && now.getTime() >= z.sunset.instant.getTime()) {
@@ -233,42 +245,80 @@
     nodes.forEach((n) => { n.nodeValue = stripNikud(n.nodeValue); });
   }
 
+  // תוספות להיום — רק מה שנאמר בתפילה הזאת, ולא תוספות של תפילה אחרת
   function insertionsBoxHtml(prayerId) {
-    const daily = ['shacharit', 'mincha', 'arvit', 'birkat-hamazon', 'shacharit-shabbat',
-      'arvit-shabbat', 'mincha-shabbat', 'musaf-shabbat'];
-    if (!daily.includes(prayerId)) return '';
     const i = info(), t = tokens(), rows = [];
-    rows.push(['בברכת גבורות', i.isWinterGashem ? 'מַשִּׁיב הָרוּחַ וּמוֹרִיד הַגֶּשֶׁם' : 'מוֹרִיד הַטָּל']);
-    if (prayerId !== 'birkat-hamazon') rows.push(['בברכת השנים',
-      i.isTalUMatarIsrael ? 'בָּרֵךְ עָלֵינוּ … וְתֵן טַל וּמָטָר לִבְרָכָה' : 'בָּרְכֵנוּ … וְתֵן בְּרָכָה']);
-    if (i.isAseretYemeiTeshuva) rows.push(['עשרת ימי תשובה',
-      'זָכְרֵנוּ לְחַיִּים · מִי כָמוֹךָ אָב הָרַחֲמָן · הַמֶּלֶךְ הַקָּדוֹשׁ · הַמֶּלֶךְ הַמִּשְׁפָּט · וּכְתֹב לְחַיִּים טוֹבִים · וּבְסֵפֶר חַיִּים']);
-    if (t.YAALEH_VEYAVO) rows.push(['יעלה ויבוא (בעמידה ובברכת המזון)', t.YAALEH_VEYAVO]);
-    if (t.AL_HANISIM) rows.push(['על הניסים (בהודאה ובברכת המזון)', t.AL_HANISIM]);
-    if (t.ANENU && (prayerId === 'shacharit' || prayerId === 'mincha'))
-      rows.push(['עננו (בשומע תפילה; ש״ץ בין גואל לרופא)', t.ANENU]);
-    if (t.NACHEM && prayerId === 'mincha') rows.push(['נחם (בבונה ירושלים במנחה)', t.NACHEM]);
-    if (i.noTachanun) rows.push(['תחנון', 'אין אומרים תחנון היום']);
-    if (prayerId === 'shacharit') {
-      if (i.isRoshChodesh) rows.push(['מוסף', 'היום ראש חודש — אומרים מוסף של ראש חודש (בתפילת ראש חודש)']);
-      if (i.isCholHaMoedPesach || i.isCholHaMoedSukkot) rows.push(['מוסף', 'היום חול המועד — אומרים מוסף של חול המועד (בתפילת שלוש רגלים)']);
-      if (i.isHallelFull) rows.push(['הלל', 'היום אומרים הלל שלם']);
-      else if (i.isHallelHalf) rows.push(['הלל', 'היום אומרים חצי הלל']);
-      if (i.dow === 1 || i.dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
-        rows.push(['קריאת התורה', 'היום יש קריאת תורה בשחרית']);
-      if (i.isTaanit) rows.push(['אבינו מלכנו', 'היום צום — אומרים אבינו מלכנו אחרי העמידה']);
+    const weekdayAmidah = ['shacharit', 'mincha', 'arvit', 'rosh-chodesh', 'fasts', 'tisha-bav',
+      'rosh-hashana-shacharit', 'rosh-hashana-arvit', 'yom-kippur-shacharit', 'yom-kippur-arvit',
+      'yom-kippur-musaf-neila', 'yom-kippur-erev'].includes(prayerId);
+    const shabbatAmidah = ['shacharit-shabbat', 'musaf-shabbat', 'mincha-shabbat', 'arvit-shabbat',
+      'rosh-hashana-musaf'].includes(prayerId);
+    const isAmidah = weekdayAmidah || shabbatAmidah;
+    const isBirkat = prayerId === 'birkat-hamazon';
+    const isMeenShalosh = prayerId === 'brachot-hanehenin';
+    const isMusafPrayer = prayerId === 'musaf-shabbat' || prayerId === 'rosh-hashana-musaf';
+    if (!isAmidah && !isBirkat && !isMeenShalosh) return '';
+
+    if (isAmidah) {
+      rows.push(['בברכת גבורות', i.isWinterGashem ? 'מַשִּׁיב הָרוּחַ וּמוֹרִיד הַגֶּשֶׁם' : 'מוֹרִיד הַטָּל']);
+      if (weekdayAmidah && !isMusafPrayer) rows.push(['בברכת השנים',
+        i.isTalUMatarIsrael ? 'בָּרֵךְ עָלֵינוּ … וְתֵן טַל וּמָטָר לִבְרָכָה' : 'בָּרְכֵנוּ … וְתֵן בְּרָכָה']);
+      if (i.isAseretYemeiTeshuva) rows.push(['עשרת ימי תשובה',
+        'זָכְרֵנוּ לְחַיִּים · מִי כָמוֹךָ אָב הָרַחֲמָן · הַמֶּלֶךְ הַקָּדוֹשׁ · הַמֶּלֶךְ הַמִּשְׁפָּט · וּכְתֹב לְחַיִּים טוֹבִים · וּבְסֵפֶר חַיִּים']);
+      if (t.YAALEH_VEYAVO) rows.push([shabbatAmidah ? 'יעלה ויבוא (באתה קדשת)' : 'יעלה ויבוא (בעמידה)', t.YAALEH_VEYAVO]);
+      if (t.AL_HANISIM) rows.push(['על הניסים (בהודאה)', t.AL_HANISIM]);
+      if (t.ANENU && (prayerId === 'shacharit' || prayerId === 'mincha'))
+        rows.push(['עננו (בשומע תפילה; ש״ץ בין גואל לרופא)', t.ANENU]);
+      if (t.NACHEM && prayerId === 'mincha') rows.push(['נחם (בבונה ירושלים)', t.NACHEM]);
+      if ((prayerId === 'shacharit' || prayerId === 'mincha' || prayerId === 'shacharit-shabbat') && i.noTachanun)
+        rows.push(['תחנון', 'אין אומרים תחנון היום']);
+      if (prayerId === 'shacharit' || prayerId === 'shacharit-shabbat') {
+        if (i.isRoshChodesh) rows.push(['מוסף', 'היום ראש חודש — אומרים מוסף של ראש חודש (בתפילת ראש חודש)']);
+        if (i.isCholHaMoedPesach || i.isCholHaMoedSukkot) rows.push(['מוסף', 'היום חול המועד — אומרים מוסף של חול המועד (בתפילת שלוש רגלים)']);
+        if (i.isHallelFull) rows.push(['הלל', 'היום אומרים הלל שלם']);
+        else if (i.isHallelHalf) rows.push(['הלל', 'היום אומרים חצי הלל']);
+        if (i.dow === 1 || i.dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
+          rows.push(['קריאת התורה', 'היום יש קריאת תורה בשחרית']);
+        if (i.isTaanit && prayerId === 'shacharit') rows.push(['אבינו מלכנו', 'היום צום — אומרים אבינו מלכנו אחרי העמידה']);
+        if ((i.isElulSelichot || i.isAseretYemeiTeshuva) && prayerId === 'shacharit')
+          rows.push(['סליחות', 'בימים אלה אומרים סליחות לפני שחרית']);
+        if (prayerId === 'shacharit-shabbat') {
+          const pn = SiddurCalendar.getParasha(jewishDate(), location().tz);
+          rows.push(['קריאת התורה', 'פרשת ' + (pn.name || '') + ' — שבע עליות, מפטיר והפטרה']);
+        }
+        if (prayerId === 'shacharit-shabbat' && i.isRoshChodesh)
+          rows.push(['ברכת החודש', 'שבת זו מברכים את החודש החדש']);
+      }
+      if (prayerId === 'arvit') {
+        if (i.omerDay > 0) rows.push(['ספירת העומר', i.omerText]);
+        if (i.isBirkatHalevana) rows.push(['ברכת הלבנה', 'הערב זמן ברכת הלבנה (אם הלבנה נראית)']);
+        if (i.isShabbat) rows.push(['הבדלה', 'מוצאי שבת — אתה חוננתנו בתפילה, והבדלה בבית']);
+      }
+      if (prayerId === 'mincha' && i.isTaanit)
+        rows.push(['קריאת התורה', 'היום צום — קריאת התורה במנחה (ויחל)']);
+      if (isMusafPrayer && (i.isRoshChodesh || i.isCholHaMoedPesach || i.isCholHaMoedSukkot))
+        rows.push(['מוסף היום', 'מוסף של ' + (i.isRoshChodesh ? 'ראש חודש' : 'חול המועד') + ' — יעלה ויבוא בקרבנות']);
+      if (prayerId === 'musaf-shabbat') rows.push(['מוסף שבת', 'תיקון מוסף של שבת (אתה קדשת)']);
     }
-    if (prayerId === 'arvit') {
-      if (i.omerDay > 0) rows.push(['ספירת העומר', i.omerText]);
-      if (i.isBirkatHalevana) rows.push(['ברכת הלבנה', 'הערב זמן ברכת הלבנה (אם הלבנה נראית)']);
-      if (i.isShabbat) rows.push(['הבדלה', 'מוצאי שבת — הבדלה בתפילת אתה חוננתנו ובבית']);
-    }
-    if (prayerId === 'mincha' && i.isTaanit)
-      rows.push(['קריאת התורה', 'היום צום — קריאת התורה במנחה (ויחל)']);
-    if (prayerId === 'birkat-hamazon') {
+
+    if (isBirkat) {
       if (i.isShabbat) rows.push(['רצה', 'שבת — אומרים רצה והחליצנו בברכת המזון']);
+      if (t.YAALEH_VEYAVO) rows.push(['יעלה ויבוא (בבונה ירושלים)', t.YAALEH_VEYAVO]);
+      if (t.AL_HANISIM) rows.push(['על הניסים (בברכת הארץ)', t.AL_HANISIM]);
+      if (t.NACHEM) rows.push(['נחם (בבונה ירושלים)', 'בתשעה באב מוסיפים נחם בברכת המזון']);
+      rows.push(['מגדול / מגדיל', i.hasMusaf
+        ? 'מִגְדּוֹל יְשׁוּעוֹת מַלְכּוֹ (יום שיש בו מוסף)'
+        : 'מַגְדִּיל יְשׁוּעוֹת מַלְכּוֹ']);
       if (i.isSukkot && !i.isShminiAtzeret) rows.push(['סוכות', 'יושבים בסוכה — לישב בסוכה']);
+      rows.push(['מים אחרונים', 'נוטלים ידיים לפני ברכת המזון']);
     }
+
+    if (isMeenShalosh) {
+      if (t.YAALEH_VEYAVO) rows.push(['יעלה ויבוא (בברכת מעין שלוש)', t.YAALEH_VEYAVO]);
+      if (t.AL_HANISIM) rows.push(['על הניסים (בברכת מעין שלוש)', t.AL_HANISIM]);
+    }
+
+    if (!rows.length) return '';
     return '<div class="insertions-box"><div class="insertions-box-title">תוספות להיום — ' +
       esc(i.formattedHebrew) + '</div>' + rows.map(([k, v]) =>
         '<div class="insertion-row"><strong>' + esc(k) + ':</strong> <span class="prayer-insertion">' +
@@ -717,7 +767,7 @@
   }
   // חלון בחירת יום — נפתח בכל כניסה לתפילה שזמנה עבר (או שטרם הגיע)
   function maybeWarnPrayerTime(id, sectionId) {
-    if (!state.timeWarnings || state.dateOverride) return false;
+    if (!state.timeWarnings) return false;
     const st = prayerTimeStatus(id);
     if (!st) return false;
     const thresholdMs = Number(state.warningThreshold || 0) * 60000;
@@ -762,7 +812,7 @@
       (state.dateOverride ? ' <button class="link-btn" id="btnBackToToday">חזרה להיום</button>' : '');
     const backBtn = $('btnBackToToday');
     if (backBtn) backBtn.addEventListener('click', () => {
-      state.dateOverride = null; state.dateOverrideTemporary = false; saveState(); refreshAll();
+      state.dateOverride = null; viewDay = null; saveState(); refreshAll();
     });
     $('drawerDateLabel').textContent = i.formattedHebrew + ' · ' + greg;
     $('locationLabel').textContent = locationLabelText();
@@ -905,12 +955,10 @@
   }
 
   function showHome() {
-    if (state.dateOverride && state.dateOverrideTemporary) {
-      state.dateOverride = null;
-      state.dateOverrideTemporary = false;
-      saveState();
-    }
+    viewDay = null;
     currentPrayerId = null;
+    const dayBar = $('dayOverrideBar');
+    if (dayBar) { dayBar.classList.add('hidden'); dayBar.innerHTML = ''; }
     $('prayerView').classList.add('hidden');
     $('homeView').classList.remove('hidden');
     $('floatingToolbar').classList.add('hidden');
@@ -1107,6 +1155,7 @@
   }
 
   function openPrayer(id, sectionId, opts) {
+    if (!(opts && opts.keepDay)) viewDay = null;
     if (!window.__siddurBackPushed) { history.pushState({ siddur: 'prayer' }, ''); window.__siddurBackPushed = true; }
     const p = prayerById(id);
     if (!p) { toast('התפילה אינה קיימת בנוסח ' + NUSACHES[state.nusach].label + ' במקור הפתוח'); return; }
@@ -1122,7 +1171,8 @@
     $('floatingToolbar').classList.remove('hidden');
     $('headerTitle').textContent = p.title;
     $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + info().formattedHebrew +
-      ' · ' + SiddurCalendar.gregLabel(currentDate(), location().tz);
+      ' · ' + SiddurCalendar.gregLabel(currentDate(), location().tz) +
+      ((viewDay || state.dateOverride) ? ' · יום אחר' : '');
     const displaySections = buildDisplaySections(p);
     currentSections = displaySections;
     $('sectionQuickNav').innerHTML = displaySections.map((s) =>
@@ -1143,6 +1193,19 @@
     timeBannerTimer = setInterval(() => { if (currentPrayerId === id) updateTimeBanner(id); }, 30000);
     state.lastPrayer = { nusach: state.nusach, id, sectionId: sectionId || null };
     saveState();
+    const dayBar = $('dayOverrideBar');
+    if (dayBar) {
+      if (viewDay || state.dateOverride) {
+        dayBar.classList.remove('hidden');
+        dayBar.innerHTML = '<span>מציג את ' + esc(info().formattedHebrew) +
+          ' — לא היום הנוכחי. הכניסה הבאה תשאל שוב.</span>' +
+          '<button class="pill-btn small" id="btnDayBarToday">חזרה להיום</button>';
+        const back = dayBar.querySelector('#btnDayBarToday');
+        if (back) back.addEventListener('click', () => {
+          viewDay = null; state.dateOverride = null; saveState(); refreshAll();
+        });
+      } else { dayBar.classList.add('hidden'); dayBar.innerHTML = ''; }
+    }
     $('prayerHeaderMeta').innerHTML = '<div class="prayer-meta-title">' + esc(p.title) + '</div>' +
       '<div class="prayer-meta-sub">' + esc(p.desc || '') + '</div>' +
       '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer">הדפסה</button></div>' +
@@ -1420,7 +1483,8 @@
       const dl = $('drawerDateLabel');
       if (dl) dl.textContent = label;
       if (currentPrayerId) {
-        $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + label;
+        $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + label +
+          ((viewDay || state.dateOverride) ? ' · יום אחר' : '');
         updateTimeBanner(currentPrayerId);
       }
       if (lastHebrewKey && lastHebrewKey !== key) {
@@ -1725,14 +1789,11 @@
         const pending = pendingPrayerOpen;
         const prev = new Date(jewishDate());
         prev.setDate(prev.getDate() - 1);
-        state.dateOverride = prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0') +
-          '-' + String(prev.getDate()).padStart(2, '0');
-        state.dateOverrideTemporary = true;
-        saveState();
+        viewDay = prev;
         pendingPrayerOpen = null;
         clearInterval(timeWarningTimer);
-        openPrayer(pending.id, pending.sectionId, { skipTimeCheck: true });
-        toast('מציג את היום הקודם — קריאת התורה והתוספות לפי אותו יום');
+        openPrayer(pending.id, pending.sectionId, { skipTimeCheck: true, keepDay: true });
+        toast('מציג את היום הקודם — הכניסה הבאה תשאל שוב');
       }
     });
     $('btnCloseTimeWarning').addEventListener('click', closeTimeWarning);

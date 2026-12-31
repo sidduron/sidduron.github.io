@@ -1914,3 +1914,12 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 
 /* שם היום בחלון עבר זמן תפילה */
 .time-warning-body .tw-day { font-weight: 800; color: var(--accent); }
+
+/* סרגל "מציג יום אחר" בתוך התפילה */
+.day-override-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; margin: 6px auto 4px; padding: 8px 12px;
+  border-radius: 12px; font-size: 14px; font-weight: 700;
+  border: 1px solid #d99a16; background: rgba(217,154,22,.14); color: var(--text);
+}
+.day-override-bar.hidden { display: none; }

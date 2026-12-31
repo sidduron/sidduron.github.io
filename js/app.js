@@ -1119,19 +1119,30 @@
     const parts = reading.aliyot.map((al) => {
       const nums = verseNumbers(al.ref, al.verses.length);
       let lastChapter = null;
-      const verses = al.verses.map((v, idx) => {
+      // {פ} = פרשה פתוחה (שורה חדשה), {ס} = פרשה סתומה (רווח גדול)
+      const paras = [];
+      let cur = '';
+      al.verses.forEach((v, idx) => {
         const n = nums[idx] || null;
         let prefix = '';
         if (n && n.c !== lastChapter) {
           prefix = '<span class="torah-chapter">פרק ' + hebNum(n.c) + '</span>';
           lastChapter = n.c;
         }
-        return prefix + '<span class="torah-verse">' + (n ? '<sup class="torah-vnum">' + hebNum(n.v) + '</sup>' : '') + esc(v) + '</span>';
-      }).join(' ');
+        const numHtml = n ? '<sup class="torah-vnum">' + hebNum(n.v) + '</sup>' : '';
+        const chunks = String(v).split('{פ}');
+        chunks.forEach((chunk, ci) => {
+          if (ci > 0) { paras.push(cur); cur = ''; }
+          const text = esc(chunk).replace(/\{ס\}/g, '<span class="torah-setuma" aria-hidden="true"></span>');
+          if (!text) return;
+          cur += (cur ? ' ' : '') + prefix + '<span class="torah-verse">' + numHtml + text + '</span>';
+        });
+      });
+      if (cur) paras.push(cur);
       return '<div class="torah-aliyah">' +
         '<div class="torah-aliyah-label"><span class="torah-oleh">' + esc(al.label) + '</span>' +
         '<span class="torah-ref">' + esc(refToHebrew(al.ref)) + '</span></div>' +
-        '<p class="torah-verses">' + verses + '</p></div>';
+        paras.map((t) => '<p class="torah-verses">' + t + '</p>').join('') + '</div>';
     }).join('');
     return '<div class="torah-reading">' + head + parts + '</div>';
   }

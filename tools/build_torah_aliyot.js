@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const SRC = path.join(__dirname, 'torah-readings.orig.js');
+const SRC = '/tmp/torah-orig.js';
 global.window = {};
 require(SRC);
 const OLD = global.window.TORAH_READINGS;
@@ -27,9 +27,12 @@ function clean(v) {
 function get(url) {
   return new Promise((resolve, reject) => {
     https.get(url, { headers: { 'User-Agent': 'sidduron-build/1.0' } }, (res) => {
-      let body = '';
-      res.on('data', (c) => (body += c));
+      // אוספים Buffers ומפענחים פעם אחת — פיענוח לכל צ'אנק שובר תווים רב-בייטיים
+      const chunks = [];
+      res.on('data', (c) => chunks.push(Buffer.from(c)));
       res.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8');
+        if (/\uFFFD/.test(body)) { reject(new Error('replacement char in response: ' + ref)); return; }
         try { resolve(JSON.parse(body)); } catch (e) { reject(new Error('bad json: ' + body.slice(0, 200))); }
       });
     }).on('error', reject);

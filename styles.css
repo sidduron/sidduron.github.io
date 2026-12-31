@@ -1923,3 +1923,16 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
   border: 1px solid #d99a16; background: rgba(217,154,22,.14); color: var(--text);
 }
 .day-override-bar.hidden { display: none; }
+
+/* פרשות פתוחות וסתומות בקריאת התורה */
+.torah-verses { margin: 0 0 .45em; }
+.torah-setuma { display: inline-block; width: 1.6em; }
+/* כפתור "מסך" זהה לחלוטין לשכניו כשלא לחוץ */
+.tool-btn .tool-ico { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.tool-btn .tool-ico svg { width: 100%; height: 100%; display: block; }
+#btnWakeLock, #btnWakeLock span, #btnWakeLock small, #btnWakeLock svg {
+  color: inherit !important; opacity: 1 !important; font-weight: inherit !important;
+  filter: none !important; text-shadow: none !important;
+}
+#btnWakeLock span { font-size: 16px !important; }
+#btnWakeLock:not(.active) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }

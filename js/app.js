@@ -198,8 +198,7 @@
       if (i.isCholHaMoedPesach || i.isCholHaMoedSukkot) rows.push(['מוסף', 'היום חול המועד — אומרים מוסף של חול המועד (בתפילת שלוש רגלים)']);
       if (i.isHallelFull) rows.push(['הלל', 'היום אומרים הלל שלם']);
       else if (i.isHallelHalf) rows.push(['הלל', 'היום אומרים חצי הלל']);
-      const dow = new Date(currentDate()).getDay();
-      if (dow === 1 || dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
+      if (i.dow === 1 || i.dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
         rows.push(['קריאת התורה', 'היום יש קריאת תורה בשחרית']);
       if (i.isTaanit) rows.push(['אבינו מלכנו', 'היום צום — אומרים אבינו מלכנו אחרי העמידה']);
     }
@@ -415,8 +414,7 @@
         'היום חול המועד — אחרי שחרית אומרים מוסף של חול המועד.', 'regalim', 'פתח מוסף חול המועד');
       if (i.isHallelFull) callout(i.isChanukah ? 'chanukah' : 'regalim', 'הלל היום', 'היום אומרים הלל שלם אחרי העמידה.', 'hallel', 'פתח הלל');
       else if (i.isHallelHalf) callout(i.isRoshChodesh ? 'roshchodesh' : 'regalim', 'הלל היום', 'היום אומרים חצי הלל אחרי העמידה.', 'hallel', 'פתח הלל');
-      const dow = new Date(currentDate()).getDay();
-      if (dow === 1 || dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
+      if (i.dow === 1 || i.dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
         callout(i.isRoshChodesh ? 'roshchodesh' : i.isTaanit ? 'fast' : i.isChanukah ? 'chanukah' : i.isPurim ? 'purim' : 'torah', 'קריאת התורה היום', 'פרשת ' + (SiddurCalendar.getParasha(currentDate(), location().tz).name || '') + ' — עליות: כהן, לוי, ישראל' + (i.isShabbat ? ', רביעי, חמישי, שישי, שביעי, מפטיר' : '') + '. קריאת התורה בשחרית.', null);
       if (i.isTaanit) callout('fast', 'צום היום',
         'היום ' + (i.fastName || 'צום') + ' — עננו בעמידה, אבינו מלכנו, וקריאת התורה במנחה.', 'fasts', 'פתח תפילות צום');
@@ -721,11 +719,11 @@
           esc(label) + ' ↗</a>').join('') + '</div></article>';
     };
     $('shabbatSources').innerHTML =
-      shabbatCard('לפי משכן שילה', () => 18, 7.3, 13.7, [
+      shabbatCard('לפי משכן שילה', (name) => ({'ירושלים':16,'תל אביב':19,'חיפה':16,'באר שבע':18}[name] || 18), 7.0, 13.2, [
         ['אתר משכן שילה הרשמי', 'https://sites.google.com/view/mishkan-shilo/%D7%A2%D7%9E%D7%95%D7%AA%D7%AA-%D7%9E%D7%A9%D7%9B%D7%9F-%D7%A9%D7%99%D7%9C%D7%94'],
         ['עלוני משכן שילה — המאורות', 'https://kav.meorot.net/category/%d7%a2%d7%9c%d7%95%d7%a0%d7%99-%d7%a9%d7%91%d7%aa/%d7%9e%d7%a9%d7%9b%d7%9f-%d7%a9%d7%99%d7%9c%d7%94/']
       ], 'כניסה 18 דקות לפני שקיעה, מכויל לעלון; ייתכן הפרש של דקה־שתיים מהעלון.') +
-      shabbatCard('לפי הידברות', (name) => (name === 'ירושלים' ? 40 : name === 'חיפה' ? 30 : 18), 8.5, 16.1, [
+      shabbatCard('לפי הידברות', (name) => ({'ירושלים':35,'תל אביב':21,'חיפה':27,'באר שבע':18}[name] || 18), 8.5, 16.1, [
         ['הידברות — כניסת שבת הרשמי', 'https://www.hidabroot.org/shabbat']
       ], 'ירושלים 40 דקות, חיפה 30 דקות, שאר הערים 18 דקות.');
     syncNusachControls();
@@ -968,7 +966,7 @@
     $('btnNextPrayer').onclick = next ? () => openPrayer(next.id) : null;
     window.scrollTo(0, 0);
     if (sectionId) setTimeout(() => gotoSection(sectionId), 60);
-    if (state.autoWakeLock) requestWakeLock();
+    if (state.autoWakeLock) { wakeLockOn = true; $('btnWakeLock')?.classList.add('active'); requestWakeLock(); } else { wakeLockOn = false; $('btnWakeLock')?.classList.remove('active'); }
   }
   function openCustomPrayer(id) {
     const c = state.customPrayers.find((x) => x.id === id);
@@ -1548,6 +1546,9 @@
       state.location = { name: 'מיקום ידני', lat, lon, elev: 0, tz };
       saveState(); refreshAll(); toast('המיקום הידני נשמר');
     });
+    $('btnCopyright')?.addEventListener('click', () => $('copyrightModal').classList.remove('hidden'));
+    $('btnCopyrightClose')?.addEventListener('click', () => $('copyrightModal').classList.add('hidden'));
+    $('copyrightModal')?.addEventListener('click', (e) => { if (e.target.id === 'copyrightModal') e.target.classList.add('hidden'); });
     window.addEventListener('popstate', () => {
       window.__siddurBackPushed = false;
       if (!$('prayerView').classList.contains('hidden')) {

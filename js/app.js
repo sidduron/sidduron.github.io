@@ -82,7 +82,7 @@
   function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
   function currentDate() {
     if (state.dateOverride) {
-      const d = new Date(state.dateOverride + 'T12:00:00');
+      const d = new Date(state.dateOverride + 'T12:00:00'); const _n = new Date(); d.setHours(_n.getHours(), _n.getMinutes(), _n.getSeconds());
       if (!isNaN(d)) return d;
     }
     return new Date();
@@ -402,7 +402,7 @@
       div.innerHTML = '<span class="inline-insertion-label">' + esc(label) + ':</span> ' + esc(text) +
         (targetId && prayerById(targetId)
           ? ' <button class="inline-insertion-btn" data-open-prayer="' + esc(targetId) +
-            '" data-tooltip="פתח עכשיו">' + esc(btnLabel || 'פתח') + '</button>' : '');
+            '" >' + esc(btnLabel || 'פתח') + '</button>' : '');
       root.prepend(div);
       const btn = div.querySelector('[data-open-prayer]');
       if (btn) btn.addEventListener('click', () => openPrayer(btn.dataset.openPrayer));
@@ -458,7 +458,7 @@
   }
 
   const cardHtml = (p) => '<button class="prayer-card" data-open-prayer="' + esc(p.id) +
-    '" data-tooltip="פתח את ' + esc(p.title) + '">' +
+    '" >' +
     '<span class="prayer-card-top"><span class="prayer-card-title">' + esc(p.title) + '</span>' +
     '<span class="prayer-card-tag">' + esc(p.tag || '') + '</span></span>' +
     '<span class="prayer-card-desc">' + esc(p.desc || '') + '</span>' +
@@ -604,7 +604,6 @@
     if (!shouldWarn) return false;
     const key = state.nusach + ':' + id + ':' + st.state + ':' +
       SiddurCalendar.civilDateInTZ(currentDate(), location().tz).toISOString().slice(0, 10);
-    if (dismissedTimeWarnings.has(key)) return false;
     pendingPrayerOpen = { id, sectionId, key };
     $('timeWarningTitle').textContent =
       st.state === 'late' ? '⚠️ עבר זמן התפילה'
@@ -889,8 +888,6 @@
     $('sectionQuickNav').innerHTML = displaySections.map((s) =>
       '<button class="quick-chip" data-goto-section="' + esc(s.id) + '">' + esc(s.title) + '</button>').join('');
     $('sectionQuickNav').querySelectorAll('[data-goto-section]').forEach((b) => {
-      b.title = 'עבור לקטע: ' + b.textContent;
-      b.dataset.tooltip = b.title;
       b.addEventListener('click', () => gotoSection(b.dataset.gotoSection));
     });
     const _i = info();
@@ -956,13 +953,9 @@
     const prev = data().PRAYERS[idx - 1], next = data().PRAYERS[idx + 1];
     $('btnPrevPrayer').textContent = prev ? '→ ' + prev.title : '';
     $('btnPrevPrayer').disabled = !prev;
-    $('btnPrevPrayer').title = prev ? 'התפילה הקודמת: ' + prev.title : '';
-    $('btnPrevPrayer').dataset.tooltip = $('btnPrevPrayer').title;
     $('btnPrevPrayer').onclick = prev ? () => openPrayer(prev.id) : null;
     $('btnNextPrayer').textContent = next ? next.title + ' ←' : '';
     $('btnNextPrayer').disabled = !next;
-    $('btnNextPrayer').title = next ? 'התפילה הבאה: ' + next.title : '';
-    $('btnNextPrayer').dataset.tooltip = $('btnNextPrayer').title;
     $('btnNextPrayer').onclick = next ? () => openPrayer(next.id) : null;
     window.scrollTo(0, 0);
     if (sectionId) setTimeout(() => gotoSection(sectionId), 60);
@@ -999,7 +992,7 @@
     if (drawerTab === 'toc') {
       const p = currentPrayerId ? prayerById(currentPrayerId) : null;
       box.innerHTML = p ? '<div class="drawer-cat">' + esc(p.title) + '</div>' + p.sections.map((s) =>
-        '<button class="drawer-item" data-tooltip="עבור לקטע: ' + esc(s.title) + '" data-goto-section="' + esc(s.id) + '">' + esc(s.title) + '</button>').join('')
+        '<button class="drawer-item"  data-goto-section="' + esc(s.id) + '">' + esc(s.title) + '</button>').join('')
         : '<p class="muted-note">פתח תפילה כדי לראות את חלקיה.</p>';
       box.querySelectorAll('[data-goto-section]').forEach((b) =>
         b.addEventListener('click', () => { closeDrawer(); gotoSection(b.dataset.gotoSection); }));
@@ -1017,7 +1010,7 @@
       '<div class="drawer-cat">' + esc(cat.label) + '</div>' +
       data().PRAYERS.filter((p) => p.category === cat.id).map((p) =>
         '<button class="drawer-item' + (p.id === currentPrayerId ? ' active' : '') +
-        '" data-tooltip="פתח את ' + esc(p.title) + '" data-open-prayer="' + esc(p.id) + '">' + esc(p.title) + '</button>').join('')).join('');
+        '"  data-open-prayer="' + esc(p.id) + '">' + esc(p.title) + '</button>').join('')).join('');
     bindOpenButtons(box);
   }
 
@@ -1477,8 +1470,8 @@
     $('btnPrevDayPrayer').addEventListener('click', () => {
       $('timeWarningModal').classList.add('hidden');
       if (pendingPrayerOpen) {
-        const prev = new Date(currentDate()); prev.setDate(prev.getDate() - 1);
-        state.dateOverride = prev.toISOString().slice(0, 10);
+        const prev = new Date(jewishDate()); prev.setDate(prev.getDate() - 1);
+        state.dateOverride = prev.getFullYear() + '-' + String(prev.getMonth()+1).padStart(2,'0') + '-' + String(prev.getDate()).padStart(2,'0');
         dismissedTimeWarnings.add(pendingPrayerOpen.key);
         openPrayer(pendingPrayerOpen.id, pendingPrayerOpen.sectionId, { skipTimeCheck: true });
         pendingPrayerOpen = null;

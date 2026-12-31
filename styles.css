@@ -1753,3 +1753,9 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 #btnWakeLock:not(.active) { background: transparent !important; color: inherit !important; border-color: transparent !important; box-shadow: none !important; outline: none !important; }
 .copyright-btn { background:none; border:none; color:inherit; cursor:pointer; font:inherit; font-weight:700; padding:10px; }
 .copyright-card { max-width:640px; text-align:right; line-height:1.7; }
+#copyrightModal .modal-card { background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--accent) !important; border-radius: 18px !important; padding: 28px !important; max-width: min(640px, 92vw) !important; max-height: 86dvh !important; overflow-y: auto !important; box-shadow: 0 24px 60px rgba(0,0,0,.7) !important; }
+#copyrightModal .modal-close { background: transparent !important; color: var(--text) !important; border: none !important; font-size: 20px !important; cursor: pointer; float: left; }
+#copyrightModal h3 { color: var(--accent); margin-top: 0; }
+#copyrightModal p { line-height: 1.8; margin: 12px 0; }
+#btnWakeLock { color: inherit !important; opacity: 1 !important; filter: none !important; }
+#btnWakeLock:not(.active), #btnWakeLock:not(.active) * { color: inherit !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; outline: none !important; }

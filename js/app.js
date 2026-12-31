@@ -166,6 +166,11 @@
     } catch (e) { return false; }
   }
   const dayNote = () => hebrewDayShifted() ? ' · היום העברי מהשקיעה' : '';
+  // התאריך האזרחי של היום המוצג (לפי אזור הזמן) — למפתח קריאות חריגות לפי תאריך
+  function isoDay() {
+    try { return SiddurCalendar.civilDateInTZ(jewishDate(), location().tz || 'Asia/Jerusalem').toISOString().slice(0, 10); }
+    catch (e) { return ''; }
+  }
   const data = () => (window.SiddurDataSets && window.SiddurDataSets[state.nusach]) ||
     (window.SiddurDataSets && window.SiddurDataSets.edot);
   const tokens = () => data().getDynamicTokens(info(), state.names);
@@ -996,7 +1001,8 @@
     if (!el) return;
     gotoTargetId = id;
     gotoLockUntil = Date.now() + 1600;
-    const sel = $('sectionSelect'); if (sel) sel.value = id;
+    const sel = $('sectionSelect');
+    if (sel && [...sel.options].some((o) => o.value === id)) sel.value = id;
     centerChip(id);
     const jump = () => {
       const y = el.getBoundingClientRect().top + window.scrollY - readerOffset();
@@ -1087,27 +1093,49 @@
   function torahReadingFor(i) {
     const T = window.TORAH_READINGS;
     if (!T || !T.parshiot) return null;
-    const LABELS = ['כהן', 'לוי', 'ישראל', 'רביעי', 'חמישי'];
+    const LABELS = ['כהן', 'לוי', 'ישראל', 'רביעי', 'חמישי', 'שישי', 'שביעי'];
     const mk = (title, note, parts) => ({
       title, note,
       aliyot: (parts || []).map((part, idx) => ({
         label: LABELS[idx] || '', ref: part.ref, verses: part.verses || []
       }))
     });
-    if (i.isTaanit) return mk('קריאת התורה — ' + (i.fastName || 'תענית'), 'ויחל משה · שלוש עליות', T.special['fast']);
+    if (i.isTaanit) return mk('קריאת התורה — ' + (i.fastName || 'תענית'), i.isTishaBav ? 'כי תוליד בנים · שלוש עליות' : 'ויחל משה · שלוש עליות', T.special[i.isTishaBav ? 'tisha-bav' : 'fast']);
+    if (i.isChanukah && !i.isShabbat) {
+      const parts = T.special['chanukah-' + (i.chanukahDay || 1)];
+      if (parts && parts.length) {
+        return mk('קריאת התורה — חנוכה, יום ' + (i.chanukahDay || 1),
+          (i.isRoshChodesh ? 'ראש חודש וחנוכה · ' : '') + 'קוראים את נשיא היום · ' + parts.length + ' עליות', parts);
+      }
+    }
     if (i.isRoshChodesh && !i.isShabbat)
       return mk('קריאת התורה — ראש חודש', 'ארבע עליות · מוספי ראש חודש', T.special['rosh-chodesh']);
     if (i.isPurim && !i.isShabbat) return mk('קריאת התורה — פורים', 'וַיָּבֹא עֲמָלֵק · שלוש עליות', T.special['purim']);
-    if (i.isChanukah && !i.isShabbat) {
-      if (i.chanukahDay === 1) return mk('קריאת התורה — חנוכה, יום ראשון', 'שלוש עליות · בימים ב׳–ח׳ קוראים את נשיא היום', T.special['chanukah']);
-      return { title: 'קריאת התורה — חנוכה, יום ' + i.chanukahDay, aliyot: [],
-        note: 'ביום זה קוראים את נשיא היום (במדבר ז׳) — הקריאה משתנה בכל יום של חנוכה, ולכן אינה מובאת כאן במלואה.' };
+    if ((i.isCholHaMoedPesach || i.isCholHaMoedSukkot) && !i.isShabbat) {
+      const hd = (i.hebrew && i.hebrew.day) || 0;
+      const key = (i.isCholHaMoedPesach ? 'chm-pesach-' : 'chm-sukkot-') + (hd - 15);
+      const parts = T.special[key];
+      if (parts && parts.length) {
+        return mk('קריאת התורה — חול המועד ' + (i.isCholHaMoedPesach ? 'פסח' : 'סוכות'),
+          'קריאת היום · ' + parts.length + ' עליות · האחרונה היא מוסף היום', parts);
+      }
+    }
+    if (i.isShabbat && (i.isCholHaMoedPesach || i.isCholHaMoedSukkot)) {
+      const parts = T.special[i.isCholHaMoedPesach ? 'chm-pesach-shabbat' : 'chm-sukkot-shabbat'];
+      if (parts && parts.length) return mk('קריאת התורה — שבת חול המועד', 'שבע עליות', parts);
     }
     const isReadingDay = i.dow === 1 || i.dow === 4;
     if (isReadingDay && !i.isShabbat && !i.isYomTov && !i.isCholHaMoed) {
       const name = SiddurCalendar.getParasha(jewishDate(), location().tz).name;
-      const par = T.parshiot[name];
-      if (par) return mk('קריאת התורה — פרשת ' + name, 'שני וחמישי · שלוש עליות: כהן, לוי, ישראל', par.aliyot);
+      let par = T.parshiot[name] || T.parshiot[(T.alias || {})[name]];
+      let shown = name;
+      if (!par) {
+        // כשהשבת הקרובה היא יום טוב, קוראים את הפרשה השבועית הבאה שטרם נקראה
+        const alt = (T.byDate || {})[isoDay()];
+        if (typeof alt === 'string') { par = T.parshiot[alt] || T.parshiot[(T.alias || {})[alt]]; shown = alt; }
+        else if (alt && alt.aliyot) return mk('קריאת התורה — פרשת ' + alt.name, 'שני וחמישי · שלוש עליות: כהן, לוי, ישראל', alt.aliyot);
+      }
+      if (par) return mk('קריאת התורה — פרשת ' + shown, 'שני וחמישי · שלוש עליות: כהן, לוי, ישראל', par.aliyot);
     }
     return null;
   }
@@ -1134,7 +1162,7 @@
         chunks.forEach((chunk, ci) => {
           if (ci > 0) { paras.push(cur); cur = ''; }
           const text = esc(chunk).replace(/\{ס\}/g, '<span class="torah-setuma" aria-hidden="true"></span>');
-          if (!text) return;
+          if (!text.trim()) return;
           cur += (cur ? ' ' : '') + prefix + '<span class="torah-verse">' + numHtml + text + '</span>';
         });
       });
@@ -1142,7 +1170,7 @@
       return '<div class="torah-aliyah">' +
         '<div class="torah-aliyah-label"><span class="torah-oleh">' + esc(al.label) + '</span>' +
         '<span class="torah-ref">' + esc(refToHebrew(al.ref)) + '</span></div>' +
-        paras.map((t) => '<p class="torah-verses">' + t + '</p>').join('') + '</div>';
+        paras.filter((t) => t && t.trim()).map((t) => '<p class="torah-verses">' + t + '</p>').join('') + '</div>';
     }).join('');
     return '<div class="torah-reading">' + head + parts + '</div>';
   }
@@ -1193,7 +1221,7 @@
     });
     const _i = info();
     const _torahDay = [1, 4, 6].includes(_i.dow) || _i.isRoshChodesh || _i.isHoliday || _i.isTaanit;
-    $('sectionSelect').innerHTML = displaySections.filter((sec) => _torahDay || !(sec.title.includes('הוצאת ספר תורה') || sec.title.includes('קריאת התורה'))).map((sec, idx) =>
+    $('sectionSelect').innerHTML = displaySections.map((sec, idx) =>
       '<option value="' + esc(sec.id) + '">' + (idx + 1) + '. ' + esc(sec.title) + '</option>').join('');
     if (sectionId) $('sectionSelect').value = sectionId;
     const favKey = state.nusach + ':' + p.id;
@@ -1721,8 +1749,8 @@
           if (sec.getBoundingClientRect().top <= line) active = sec.id.replace('sec-', '');
         });
         if (active && $('sectionSelect').value !== active) {
-          $('sectionSelect').value = active;
-          centerChip(active);
+          const opt = [...$('sectionSelect').options].some((o) => o.value === active);
+          if (opt) { $('sectionSelect').value = active; centerChip(active); }
         }
       });
     }, { passive: true });

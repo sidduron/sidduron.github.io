@@ -1816,8 +1816,9 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 }
 
 /* --- 3. כפתור "מסך" כמו שכניו כשלא לחוץ --- */
-#btnWakeLock { background: transparent !important; color: inherit !important; border: 1px solid transparent !important; box-shadow: none !important; opacity: 1 !important; }
-#btnWakeLock:not(.active) span, #btnWakeLock:not(.active) small { color: inherit !important; opacity: 1 !important; }
+#btnWakeLock { background: transparent !important; border: 1px solid transparent !important; box-shadow: none !important; opacity: 1 !important; color: var(--text-muted) !important; }
+#btnWakeLock span, #btnWakeLock small, #btnWakeLock svg { color: inherit !important; opacity: 1 !important; font-weight: inherit !important; filter: none !important; text-shadow: none !important; }
+#btnWakeLock.active, #btnWakeLock.active span, #btnWakeLock.active small { color: var(--accent) !important; }
 #btnWakeLock.active { border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
 
 /* --- 4. באנר זמן תפילה: שורה אחת, לא מכסה כפתורים --- */
@@ -1930,9 +1931,13 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 /* כפתור "מסך" זהה לחלוטין לשכניו כשלא לחוץ */
 .tool-btn .tool-ico { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
 .tool-btn .tool-ico svg { width: 100%; height: 100%; display: block; }
-#btnWakeLock, #btnWakeLock span, #btnWakeLock small, #btnWakeLock svg {
+#btnWakeLock span, #btnWakeLock small, #btnWakeLock svg {
   color: inherit !important; opacity: 1 !important; font-weight: inherit !important;
   filter: none !important; text-shadow: none !important;
 }
 #btnWakeLock span { font-size: 16px !important; }
 #btnWakeLock:not(.active) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+
+/* הבאנר והסרגל "מציג יום אחר" יושבים מעל סרגל הקריאה, כדי שהסרגל הדביק לא יכסה אותם */
+.reader-bar { z-index: 90; }
+.prayer-time-banner.compact, .day-override-bar { position: static !important; z-index: 1; }

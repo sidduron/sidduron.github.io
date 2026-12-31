@@ -221,12 +221,15 @@
     else if (isShivaAsarBTammuz) fastName = 'שבעה עשר בתמוז';
     else if (isTishaBav) fastName = 'תשעה באב';
 
-    // Mashiv HaRuach (Winter: Shmini Atzeret 22 Tishri .. 15 Nisan)
+    // משיב הרוח ומוריד הגשם — מתחילים במוסף של שמיני עצרת ומפסיקים במוסף של יום א׳ דפסח (שו״ע או״ח קי״ד:א).
+    // לכן ביום המעבר עצמו (כ״ב תשרי / ט״ו ניסן) התפילה שלפני מוסף היא עדיין של היום הקודם.
+    const isGashemStart = (h.month === 'Tishri' && h.day === 22);
+    const isGashemEnd = (h.month === 'Nisan' && h.day === 15);
     const isWinterGashem =
-      (h.month === 'Tishri' && h.day >= 22) ||
+      (h.month === 'Tishri' && h.day >= 23) ||
       h.month === 'Heshvan' || h.month === 'Kislev' || h.month === 'Tevet' ||
       h.month === 'Shevat' || h.month === 'Adar' || h.month === 'Adar I' || h.month === 'Adar II' ||
-      (h.month === 'Nisan' && h.day < 15);
+      (h.month === 'Nisan' && h.day <= 15);
 
     // Tal UMatar (Israel custom: 7 Heshvan .. 15 Nisan)
     const isTalUMatarIsrael =
@@ -253,9 +256,11 @@
 
     // No Tachanun days (simplified accurate list)
     const noTachanun = isShabbat || isRoshChodesh || chanukah || isPurim || isShushanPurim ||
+      isRoshHashanah || isYomKippur ||
       h.month === 'Nisan' || (h.month === 'Iyar' && h.day === 14) || (h.month === 'Iyar' && h.day === 18) ||
       (h.month === 'Sivan' && h.day <= 12) || isTishaBav || (h.month === 'Av' && h.day === 15) ||
-      (h.month === 'Tishri' && h.day >= 9) || (h.month === 'Shevat' && h.day === 15) ||
+      // מתשרי: מערב יום כיפור עד אסרו חג סוכות (כ״ד תשרי). מיום כ״ה תשרי חוזרים לומר תחנון (ויש נוהגים להמתין לראש חודש חשוון)
+      (h.month === 'Tishri' && h.day >= 9 && h.day <= 24) || (h.month === 'Shevat' && h.day === 15) ||
       (h.month === 'Elul' && h.day === 29) || isPurimKatan || isLagBaOmer || isTuBiShvat || isPesachSheni || isErevYomKippur;
 
     const isYomTov = isRoshHashanah || isYomKippur || isShavuot || isShminiAtzeret ||
@@ -271,6 +276,8 @@
       (h.month === 'Tishri' && (h.day === 14 || h.day === 21));
     const badges = [];
     badges.push({ label: isWinterGashem ? 'משיב הרוח ומוריד הגשם' : 'מוריד הטל', highlight: false });
+    if (isGashemStart) badges.push({ label: 'היום מתחילים משיב הרוח ומוריד הגשם — בחזרת הש״ץ של מוסף; עד מוסף אומרים מוריד הטל', highlight: true });
+    if (isGashemEnd) badges.push({ label: 'מהיום מפסיקים משיב הרוח — ממוסף היום אומרים מוריד הטל', highlight: true });
     badges.push({ label: isTalUMatarIsrael ? 'ותן טל ומטר לברכה' : 'ברכנו (ותן ברכה)', highlight: false });
     if (isShabbat) badges.push({ label: 'שבת קודש', highlight: true, prayerId: 'arvit-shabbat' });
     if (isRoshHashanah) badges.push({ label: 'ראש השנה — יעלה ויבוא: יום הזיכרון הזה', highlight: true, prayerId: 'rosh-hashana-shacharit' });
@@ -337,6 +344,8 @@
       isTishaBav,
       fastName,
       isWinterGashem,
+      isGashemStart,
+      isGashemEnd,
       isTalUMatarIsrael,
       isYaalehVeYavo,
       yaalehLabel,

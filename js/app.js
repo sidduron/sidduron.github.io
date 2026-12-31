@@ -403,7 +403,7 @@
       div.innerHTML = '<span class="inline-insertion-label">' + esc(label) + ':</span> ' + esc(text) +
         (targetId && prayerById(targetId)
           ? ' <button class="inline-insertion-btn" data-open-prayer="' + esc(targetId) +
-            '" data-tooltip="פתח עכשיו" title="פתח עכשיו">' + esc(btnLabel || 'פתח') + '</button>' : '');
+            '" data-tooltip="פתח עכשיו">' + esc(btnLabel || 'פתח') + '</button>' : '');
       root.prepend(div);
       const btn = div.querySelector('[data-open-prayer]');
       if (btn) btn.addEventListener('click', () => openPrayer(btn.dataset.openPrayer));
@@ -417,7 +417,7 @@
       else if (i.isHallelHalf) callout(i.isRoshChodesh ? 'roshchodesh' : 'regalim', 'הלל היום', 'היום אומרים חצי הלל אחרי העמידה.', 'hallel', 'פתח הלל');
       const dow = new Date(currentDate()).getDay();
       if (dow === 1 || dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
-        callout(i.isRoshChodesh ? 'roshchodesh' : i.isTaanit ? 'fast' : i.isChanukah ? 'chanukah' : i.isPurim ? 'purim' : 'torah', 'קריאת התורה היום', 'היום יש קריאת התורה בשחרית.', null);
+        callout(i.isRoshChodesh ? 'roshchodesh' : i.isTaanit ? 'fast' : i.isChanukah ? 'chanukah' : i.isPurim ? 'purim' : 'torah', 'קריאת התורה היום', 'פרשת ' + (SiddurCalendar.getParasha(currentDate(), location().tz).name || '') + ' — עליות: כהן, לוי, ישראל' + (i.isShabbat ? ', רביעי, חמישי, שישי, שביעי, מפטיר' : '') + '. קריאת התורה בשחרית.', null);
       if (i.isTaanit) callout('fast', 'צום היום',
         'היום ' + (i.fastName || 'צום') + ' — עננו בעמידה, אבינו מלכנו, וקריאת התורה במנחה.', 'fasts', 'פתח תפילות צום');
       if (i.isElulSelichot || i.isAseretYemeiTeshuva)
@@ -460,7 +460,7 @@
   }
 
   const cardHtml = (p) => '<button class="prayer-card" data-open-prayer="' + esc(p.id) +
-    '" data-tooltip="פתח את ' + esc(p.title) + '" title="פתח את ' + esc(p.title) + '">' +
+    '" data-tooltip="פתח את ' + esc(p.title) + '">' +
     '<span class="prayer-card-top"><span class="prayer-card-title">' + esc(p.title) + '</span>' +
     '<span class="prayer-card-tag">' + esc(p.tag || '') + '</span></span>' +
     '<span class="prayer-card-desc">' + esc(p.desc || '') + '</span>' +
@@ -635,7 +635,7 @@
     bindOpenButtons($('activeInsertionsBar'));
     const allZ = SiddurCalendar.calculateZmanim(currentDate(), location());
     $('zmanimStrip').innerHTML = allZ.filter((z) => z.main)
-      .map((z) => '<span class="zman" title="' + esc(z.name) + '"><small>' + esc(z.name) +
+      .map((z) => '<span class="zman"><small>' + esc(z.name) +
         '</small><strong>' + esc(z.time) + '</strong></span>').join('');
     $('allZmanim').innerHTML = allZ.map((z) =>
       '<span class="zman"><small>' + esc(z.name) + '</small><strong>' + esc(z.time) + '</strong></span>').join('');
@@ -717,7 +717,7 @@
         '<p class="shabbat-note">ירושלים לנוהגים 40 דקות: ' + esc(jer40) + '. ' + esc(note) + '</p>' +
         '<div class="shabbat-links">' + links.map(([label, url]) =>
           '<a class="shabbat-link" href="' + url + '" target="_blank" rel="noopener noreferrer" ' +
-          'data-tooltip="פתח את האתר הרשמי לבדיקת הזמנים" title="פתח את האתר הרשמי">' +
+          'data-tooltip="פתח את האתר הרשמי לבדיקת הזמנים">' +
           esc(label) + ' ↗</a>').join('') + '</div></article>';
     };
     $('shabbatSources').innerHTML =
@@ -731,10 +731,10 @@
     syncNusachControls();
     $('heroQuickPrayers').innerHTML =
       [['shacharit','שחרית'],['mincha','מנחה'],['arvit','ערבית'],['birkat-hamazon','ברכת המזון'],
-       ['brachot-hanehenin','ברכת מעין שלוש'],['brachot-hanehenin','בורא נפשות'],['brachot-mitzvot','תפילת הדרך'],['birkot-hashachar','אשר יצר'],['brachot-hanehenin','ברכות הנהנין'],['shema-hamita','קריאת שמע על המיטה']]
+       ['brachot-hanehenin','ברכת מעין שלוש'],['brachot-hanehenin','בורא נפשות'],['brachot-mitzvot','תפילת הדרך'],['birkot-hashachar','אשר יצר'],['brachot-hanehenin','ברכות הנהנין'],['shema-hamita','קריאת שמע על המיטה'],['brachot-mitzvot','ברכת הגומל'],['brachot-hanehenin','שהחיינו']]
         .filter(([id]) => prayerById(id))
         .map(([id,label]) => '<button class="hero-quick-btn" data-open-prayer="' + esc(id) +
-          '" data-tooltip="פתח את ' + esc(label) + '" title="פתח את ' + esc(label) + '">' +
+          '" data-tooltip="פתח את ' + esc(label) + '">' +
           esc(label) + '</button>').join('');
     bindOpenButtons($('heroQuickPrayers'));
     const query = stripNikud(($('homeSearchInput').value || '').trim());
@@ -910,7 +910,7 @@
     saveState();
     $('prayerHeaderMeta').innerHTML = '<div class="prayer-meta-title">' + esc(p.title) + '</div>' +
       '<div class="prayer-meta-sub">' + esc(p.desc || '') + '</div>' +
-      '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer" data-tooltip="הדפס את התפילה" title="הדפס את התפילה">הדפסה</button></div>' +
+      '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer" data-tooltip="הדפס את התפילה">הדפסה</button></div>' +
       insertionsBoxHtml(id);
     $('btnPrintPrayer').addEventListener('click', () => window.print());
     $('prayerContent').innerHTML = displaySections.map((s) => {
@@ -920,13 +920,37 @@
         '<div class="prayer-section-header"><h3 class="prayer-section-title">' +
         esc(edit && edit.title ? edit.title : s.title) + '</h3>' +
         (edit ? '<span class="edited-badge">נערך</span>' : '') +
-        (editMode ? '<button class="section-edit-btn" data-tooltip="ערוך קטע זה ושמור במכשיר" title="ערוך קטע זה" data-edit-section="' + esc(s.id) + '">ערוך</button>' : '') +
+        (editMode ? '<button class="section-edit-btn" data-tooltip="ערוך קטע זה ושמור במכשיר" data-edit-section="' + esc(s.id) + '">ערוך</button>' : '') +
         '</div>' +
         (instruction ? '<div class="section-instruction">' + applyTokens(esc(instruction)) + '</div>' : '') +
         '<div class="prayer-text">' + renderSectionText(s, edit) + '</div>' +
         (s.source ? '<div class="source-note">מקור: ' + esc(s.source) + '</div>' : '') + '</section>';
     }).join('');
     applyInlineInsertions(id);
+    (function addTorahReading(){
+      const i2 = info();
+      const torahDay = [1,4,6].includes(i2.dow) || i2.isRoshChodesh || i2.isHoliday || i2.isTaanit || i2.isChanukah || i2.isPurim;
+      if (!torahDay || !window.TORAH_READINGS) return;
+      const sec = [...document.querySelectorAll('.prayer-section')].find(el => /הוצאת ספר תורה|קריאת התורה/.test(el.querySelector('.prayer-section-title')?.textContent || ''));
+      if (!sec) return;
+      let title='', parts=[];
+      if (i2.isRoshChodesh) { title='קריאת ראש חודש'; parts=window.TORAH_READINGS.special['rosh-chodesh']; }
+      else if (i2.isTaanit) { title='קריאת תענית'; parts=window.TORAH_READINGS.special['fast']; }
+      else if (i2.isChanukah) { title='קריאת חנוכה'; parts=window.TORAH_READINGS.special['chanukah']; }
+      else if (i2.isPurim) { title='קריאת פורים'; parts=window.TORAH_READINGS.special['purim']; }
+      else {
+        const name = SiddurCalendar.getParasha(currentDate(), location().tz).name;
+        const par = window.TORAH_READINGS.parshiot[name] || Object.values(window.TORAH_READINGS.parshiot).find(v=>name && v.ref);
+        if (!par) return;
+        title = 'קריאת פרשת ' + name + ' — שני וחמישי';
+        const v = par.first, n = v.length, a = Math.ceil(n/3);
+        parts = [{ref:'כהן',verses:v.slice(0,a)},{ref:'לוי',verses:v.slice(a,2*a)},{ref:'ישראל',verses:v.slice(2*a)}];
+      }
+      const labels=['כהן','לוי','ישראל','רביעי','חמישי','שישי','שביעי'];
+      const html = '<div class="torah-reading"><h4>' + esc(title) + '</h4>' +
+        parts.map((part,idx)=>'<div class="torah-aliyah"><div class="torah-aliyah-label">' + (labels[idx]||'') + '</div><p>' + part.verses.map(esc).join(' ') + '</p></div>').join('') + '</div>';
+      sec.querySelector('.prayer-text').insertAdjacentHTML('beforeend', html);
+    })();
     if (!state.showNikud) stripNikudInDom($('prayerContent'));
     $('prayerContent').querySelectorAll('[data-edit-section]').forEach((b) =>
       b.addEventListener('click', () => openEditor(p.id, b.dataset.editSection)));
@@ -977,8 +1001,7 @@
     if (drawerTab === 'toc') {
       const p = currentPrayerId ? prayerById(currentPrayerId) : null;
       box.innerHTML = p ? '<div class="drawer-cat">' + esc(p.title) + '</div>' + p.sections.map((s) =>
-        '<button class="drawer-item" data-tooltip="עבור לקטע: ' + esc(s.title) + '" title="עבור לקטע: ' +
-        esc(s.title) + '" data-goto-section="' + esc(s.id) + '">' + esc(s.title) + '</button>').join('')
+        '<button class="drawer-item" data-tooltip="עבור לקטע: ' + esc(s.title) + '" data-goto-section="' + esc(s.id) + '">' + esc(s.title) + '</button>').join('')
         : '<p class="muted-note">פתח תפילה כדי לראות את חלקיה.</p>';
       box.querySelectorAll('[data-goto-section]').forEach((b) =>
         b.addEventListener('click', () => { closeDrawer(); gotoSection(b.dataset.gotoSection); }));
@@ -996,8 +1019,7 @@
       '<div class="drawer-cat">' + esc(cat.label) + '</div>' +
       data().PRAYERS.filter((p) => p.category === cat.id).map((p) =>
         '<button class="drawer-item' + (p.id === currentPrayerId ? ' active' : '') +
-        '" data-tooltip="פתח את ' + esc(p.title) + '" title="פתח את ' + esc(p.title) +
-        '" data-open-prayer="' + esc(p.id) + '">' + esc(p.title) + '</button>').join('')).join('');
+        '" data-tooltip="פתח את ' + esc(p.title) + '" data-open-prayer="' + esc(p.id) + '">' + esc(p.title) + '</button>').join('')).join('');
     bindOpenButtons(box);
   }
 
@@ -1526,56 +1548,6 @@
       state.location = { name: 'מיקום ידני', lat, lon, elev: 0, tz };
       saveState(); refreshAll(); toast('המיקום הידני נשמר');
     });
-    // טולטיפים: ריחוף/מיקוד במחשב, לחיצה ארוכה במובייל
-    const tooltip = document.createElement('div');
-    tooltip.className = 'app-tooltip hidden';
-    tooltip.setAttribute('role', 'tooltip');
-    document.body.appendChild(tooltip);
-    let tooltipTimer = null, tooltipHideTimer = null, suppressClickUntil = 0;
-    const showTooltip = (el) => {
-      const text = el.dataset.tooltip || el.title || el.getAttribute('aria-label');
-      if (!text) return;
-      if (el.title) { el.dataset.tooltip = el.dataset.tooltip || el.title; el.removeAttribute('title'); }
-      tooltip.textContent = text;
-      tooltip.classList.remove('hidden');
-      clearTimeout(tooltipHideTimer);
-      tooltipHideTimer = setTimeout(hideTooltip, 2000);
-      const r = el.getBoundingClientRect();
-      tooltip.style.left = Math.max(8, Math.min(window.innerWidth - tooltip.offsetWidth - 8,
-        r.left + r.width / 2 - tooltip.offsetWidth / 2)) + 'px';
-      tooltip.style.top = (r.top > 70 ? r.top - tooltip.offsetHeight - 8 : r.bottom + 8) + 'px';
-    };
-    const hideTooltip = () => { clearTimeout(tooltipHideTimer); tooltip.classList.add('hidden'); };
-    document.addEventListener('mouseover', (e) => {
-      const el = e.target.closest('[data-tooltip], button[title]');
-      if (el) showTooltip(el);
-    });
-    document.addEventListener('mouseout', (e) => {
-      if (e.target.closest('[data-tooltip], button[title]')) hideTooltip();
-    });
-    document.addEventListener('focusin', (e) => {
-      const el = e.target.closest('[data-tooltip], button[title]');
-      if (el) showTooltip(el);
-    });
-    document.addEventListener('focusout', hideTooltip);
-    document.addEventListener('pointerdown', (e) => {
-      const el = e.target.closest('[data-tooltip], button[title]');
-      if (!el || e.pointerType === 'mouse') return;
-      clearTimeout(tooltipTimer);
-      tooltipTimer = setTimeout(() => {
-        showTooltip(el);
-        suppressClickUntil = Date.now() + 700;
-
-      }, 550);
-    });
-    ['pointerup', 'pointercancel', 'pointermove'].forEach((ev) =>
-      document.addEventListener(ev, () => clearTimeout(tooltipTimer), { passive: true }));
-    document.addEventListener('click', (e) => {
-      if (Date.now() < suppressClickUntil && e.target.closest('button')) {
-        e.preventDefault(); e.stopPropagation();
-      }
-    }, true);
-    window.addEventListener('scroll', hideTooltip, { passive: true });
     window.addEventListener('popstate', () => {
       window.__siddurBackPushed = false;
       if (!$('prayerView').classList.contains('hidden')) {

@@ -1736,3 +1736,18 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 @media (max-width: 430px) { .hero-quick-btn { font-size: 13px !important; min-height: 38px !important; } }
 
 .reader-font-row { display: none !important; }
+
+.toast { bottom: auto !important; top: 70px !important; }
+.section-heading { font-size: 26px !important; font-weight: 900 !important; color: var(--accent) !important; text-align: center !important; margin: 30px auto 14px !important; padding: 8px 18px !important; border-top: 2px solid var(--accent) !important; border-bottom: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 12%, transparent) !important; border-radius: 12px !important; max-width: 420px !important; }
+.torah-reading { margin-top: 16px; }
+.torah-aliyah-label { color: var(--accent); font-weight: 900; margin: 14px 0 4px; }
+.copyright-details summary { cursor: pointer; text-align: center; padding: 10px; font-weight: 700; }
+.copyright-details { max-width: 720px; margin: 0 auto; }
+@media (min-width: 1024px) {
+  .app-main { max-width: min(1600px, 96vw) !important; }
+  .prayer-grid, .home-info { max-width: 1500px !important; }
+  .prayer-section, .prayer-text { max-width: 100% !important; }
+  .reader-bar, .quick-nav, .prayer-time-banner { max-width: 100% !important; }
+}
+@media (min-width: 1600px) { .app-main { max-width: 92vw !important; } }
+#btnWakeLock:not(.active) { background: transparent !important; color: inherit !important; border-color: transparent !important; box-shadow: none !important; outline: none !important; }

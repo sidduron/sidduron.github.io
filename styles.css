@@ -1729,3 +1729,10 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 }
 @media (max-width: 430px) { .brand-title { font-size: 15px; } }
 #btnWakeLock:not(.active) { background: transparent !important; color: inherit !important; box-shadow: none !important; }
+.hero-quick-prayers { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)) !important; gap: 8px !important; }
+.hero-quick-btn { padding: 10px 6px !important; font-size: 15px !important; min-height: 44px !important; }
+.hero-quick-prayers { grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; }
+.hero-quick-btn { padding: 8px 4px !important; font-size: 14px !important; min-height: 40px !important; }
+@media (max-width: 430px) { .hero-quick-btn { font-size: 13px !important; min-height: 38px !important; } }
+
+.reader-font-row { display: none !important; }

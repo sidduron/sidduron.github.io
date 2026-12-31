@@ -271,6 +271,19 @@
     });
     paras.forEach((p, idx) => {
       const plain = stripNikud(p.textContent);
+      if (/הרחמן הוא/.test(plain) && (plain.match(/הרחמן הוא/g) || []).length > 1) {
+        p.innerHTML = p.innerHTML.replace(/(הָ?רַחֲמָן הוּא|הרחמן הוא)/g, '<br>$1').replace(/^<br>/, '');
+      }
+      if (/רצה והחליצנו/.test(plain) && !i.isShabbat) { p.style.display = 'none'; return; }
+      if (/^בפסח:/.test(plain.trim()) && !i.isPesach) { p.style.display = 'none'; return; }
+      if (/^בשבועות:/.test(plain.trim()) && !i.isShavuot) { p.style.display = 'none'; return; }
+      if (/^בראש השנה:/.test(plain.trim()) && !i.isRoshHashanah) { p.style.display = 'none'; return; }
+      if (/^בסוכות:/.test(plain.trim()) && !i.isSukkot) { p.style.display = 'none'; return; }
+      if (/^בשמיני עצרת:/.test(plain.trim()) && !i.isSheminiAtzeret) { p.style.display = 'none'; return; }
+      if (/לשבת שבתות/.test(plain) && !i.isShabbat) { p.style.display = 'none'; return; }
+      if (/מִגְדּוֹל|מגדול/.test(p.textContent) && (i.isShabbat || i.isRoshChodesh || i.isHoliday || i.isCholHaMoedPesach || i.isCholHaMoedSukkot)) {
+        p.innerHTML = p.innerHTML.replace(/(מִגְדּוֹל|מגדול)/g, '<span class="season-current">$1</span>');
+      }
       // תוספות שלא נצרכות היום — מוסתרות לגמרי מהטקסט הסטטי
       // פסקאות מותנות שלמות — רק כשחלות היום
       const motzei = i.dow === 0 && new Date().getDay() === 6;
@@ -321,6 +334,19 @@
       const list = fromEnd ? [...paras].reverse() : paras;
       return list.find((p) => {
         const plain = stripNikud(p.textContent);
+      if (/הרחמן הוא/.test(plain) && (plain.match(/הרחמן הוא/g) || []).length > 1) {
+        p.innerHTML = p.innerHTML.replace(/(הָ?רַחֲמָן הוּא|הרחמן הוא)/g, '<br>$1').replace(/^<br>/, '');
+      }
+      if (/רצה והחליצנו/.test(plain) && !i.isShabbat) { p.style.display = 'none'; return; }
+      if (/^בפסח:/.test(plain.trim()) && !i.isPesach) { p.style.display = 'none'; return; }
+      if (/^בשבועות:/.test(plain.trim()) && !i.isShavuot) { p.style.display = 'none'; return; }
+      if (/^בראש השנה:/.test(plain.trim()) && !i.isRoshHashanah) { p.style.display = 'none'; return; }
+      if (/^בסוכות:/.test(plain.trim()) && !i.isSukkot) { p.style.display = 'none'; return; }
+      if (/^בשמיני עצרת:/.test(plain.trim()) && !i.isSheminiAtzeret) { p.style.display = 'none'; return; }
+      if (/לשבת שבתות/.test(plain) && !i.isShabbat) { p.style.display = 'none'; return; }
+      if (/מִגְדּוֹל|מגדול/.test(p.textContent) && (i.isShabbat || i.isRoshChodesh || i.isHoliday || i.isCholHaMoedPesach || i.isCholHaMoedSukkot)) {
+        p.innerHTML = p.innerHTML.replace(/(מִגְדּוֹל|מגדול)/g, '<span class="season-current">$1</span>');
+      }
         return anchors.some((a) => plain.includes(a));
       });
     };
@@ -704,10 +730,12 @@
       ], 'ירושלים 40 דקות, חיפה 30 דקות, שאר הערים 18 דקות.');
     syncNusachControls();
     $('heroQuickPrayers').innerHTML =
-      ['birkot-hashachar', 'shacharit', 'mincha', 'arvit'].map(prayerById).filter(Boolean)
-        .map((p) => '<button class="hero-quick-btn" data-open-prayer="' + esc(p.id) +
-          '" data-tooltip="פתח את ' + esc(p.title) + '" title="פתח את ' + esc(p.title) + '">' +
-          esc(p.title.replace(' של חול', '')) + '</button>').join('');
+      [['shacharit','שחרית'],['mincha','מנחה'],['arvit','ערבית'],['birkat-hamazon','ברכת המזון'],
+       ['brachot-hanehenin','ברכת מעין שלוש'],['brachot-hanehenin','בורא נפשות'],['brachot-mitzvot','תפילת הדרך'],['birkot-hashachar','אשר יצר'],['brachot-hanehenin','ברכות הנהנין'],['shema-hamita','קריאת שמע על המיטה']]
+        .filter(([id]) => prayerById(id))
+        .map(([id,label]) => '<button class="hero-quick-btn" data-open-prayer="' + esc(id) +
+          '" data-tooltip="פתח את ' + esc(label) + '" title="פתח את ' + esc(label) + '">' +
+          esc(label) + '</button>').join('');
     bindOpenButtons($('heroQuickPrayers'));
     const query = stripNikud(($('homeSearchInput').value || '').trim());
     const grid = $('prayerGrid'), todayBox = $('todaySection');
@@ -859,7 +887,8 @@
     $('floatingToolbar').classList.remove('hidden');
     $('headerTitle').textContent = p.title;
     $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + info().formattedHebrew + ' · ' + info().formattedGreg;
-    $('sectionQuickNav').innerHTML = p.sections.map((s) =>
+    const displaySections = id === 'birkat-hamazon' ? p.sections.slice().sort((a,b)=>(/מים אחרונים/.test(a.title)?-1:0)-(/מים אחרונים/.test(b.title)?-1:0)) : id === 'shacharit' && prayerById('birkot-hashachar') ? prayerById('birkot-hashachar').sections.concat(p.sections) : p.sections;
+    $('sectionQuickNav').innerHTML = displaySections.map((s) =>
       '<button class="quick-chip" data-goto-section="' + esc(s.id) + '">' + esc(s.title) + '</button>').join('');
     $('sectionQuickNav').querySelectorAll('[data-goto-section]').forEach((b) => {
       b.title = 'עבור לקטע: ' + b.textContent;
@@ -868,7 +897,7 @@
     });
     const _i = info();
     const _torahDay = [1, 4, 6].includes(_i.dow) || _i.isRoshChodesh || _i.isHoliday || _i.isTaanit;
-    $('sectionSelect').innerHTML = p.sections.filter((sec) => _torahDay || !(sec.title.includes('הוצאת ספר תורה') || sec.title.includes('קריאת התורה'))).map((sec, idx) =>
+    $('sectionSelect').innerHTML = displaySections.filter((sec) => _torahDay || !(sec.title.includes('הוצאת ספר תורה') || sec.title.includes('קריאת התורה'))).map((sec, idx) =>
       '<option value="' + esc(sec.id) + '">' + (idx + 1) + '. ' + esc(sec.title) + '</option>').join('');
     if (sectionId) $('sectionSelect').value = sectionId;
     const favKey = state.nusach + ':' + p.id;
@@ -884,7 +913,7 @@
       '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer" data-tooltip="הדפס את התפילה" title="הדפס את התפילה">הדפסה</button></div>' +
       insertionsBoxHtml(id);
     $('btnPrintPrayer').addEventListener('click', () => window.print());
-    $('prayerContent').innerHTML = p.sections.map((s) => {
+    $('prayerContent').innerHTML = displaySections.map((s) => {
       const edit = state.edits[editKey(p.id, s.id)];
       const instruction = edit && edit.instruction != null ? edit.instruction : s.instruction;
       return '<section class="prayer-section" id="sec-' + esc(s.id) + '">' +

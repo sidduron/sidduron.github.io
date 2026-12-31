@@ -1474,8 +1474,15 @@
       pendingPrayerOpen = null;
       openPrayer(pending.id, pending.sectionId, { skipTimeCheck: true });
     });
-    $('btnCancelPrayer').addEventListener('click', () => {
-      closeTimeWarning(); toast('בסדר, לא פתחתי את התפילה');
+    $('btnPrevDayPrayer').addEventListener('click', () => {
+      $('timeWarningModal').classList.add('hidden');
+      if (pendingPrayerOpen) {
+        const prev = new Date(currentDate()); prev.setDate(prev.getDate() - 1);
+        state.dateOverride = prev.toISOString().slice(0, 10);
+        dismissedTimeWarnings.add(pendingPrayerOpen.key);
+        openPrayer(pendingPrayerOpen.id, pendingPrayerOpen.sectionId, { skipTimeCheck: true });
+        pendingPrayerOpen = null;
+      }
     });
     $('btnCloseTimeWarning').addEventListener('click', closeTimeWarning);
     // מראה וצבעים
@@ -1549,6 +1556,9 @@
     $('btnCopyright')?.addEventListener('click', () => $('copyrightModal').classList.remove('hidden'));
     $('btnCopyrightClose')?.addEventListener('click', () => $('copyrightModal').classList.add('hidden'));
     $('copyrightModal')?.addEventListener('click', (e) => { if (e.target.id === 'copyrightModal') e.target.classList.add('hidden'); });
+    document.addEventListener('click', (e) => {
+      if (e.target.classList && e.target.classList.contains('modal')) e.target.classList.add('hidden');
+    });
     window.addEventListener('popstate', () => {
       window.__siddurBackPushed = false;
       if (!$('prayerView').classList.contains('hidden')) {

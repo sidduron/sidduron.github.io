@@ -261,6 +261,10 @@
     const isYomTov = isRoshHashanah || isYomKippur || isShavuot || isShminiAtzeret ||
       (h.month === 'Nisan' && (h.day === 15 || h.day === 21)) ||
       (h.month === 'Tishri' && h.day === 15);
+    const isCholHaMoed = isCholHaMoedPesach || isCholHaMoedSukkot;
+    const isHoliday = isYomTov || isCholHaMoed || isHoshanaRaba;
+    // ימים שיש בהם תפילת מוסף (שבת, ראש חודש, יום טוב, חול המועד)
+    const hasMusaf = isShabbat || isRoshChodesh || isYomTov || isCholHaMoed;
     const isErevYomTov = isErevRoshHashana || isErevYomKippur ||
       (h.month === 'Nisan' && (h.day === 14 || h.day === 20)) ||
       (h.month === 'Sivan' && h.day === 5) ||
@@ -343,6 +347,10 @@
       isBirkatHalevana,
       isYomTov,
       isErevYomTov,
+      isHoliday,
+      isCholHaMoed,
+      hasMusaf,
+      civil,
       noTachanun,
       badges
     };
@@ -622,6 +630,73 @@
     };
   }
 
+  // ---- זמני שבת לפי שני המקורות הרשמיים ----
+  // כיול: הזמנים נבדקו מול הטבלאות הרשמיות של הידברות (שבת פרשת שמות, 2.1.2027)
+  // ושל משכן שילה (שבת פרשת ויגש, 19.12.2026) — ארבע הערים המרכזיות, בדיוק של דקה.
+  // הידברות: הדלקה = שקיעה − 40 (ירושלים) / 30 (חיפה) / 18 (שאר הארץ), יציאה = 8.5° מעלות,
+  //           רבנו תם = 16.1° מעלות.
+  // משכן שילה: הדלקה = שקיעה − 40 / 30 / 20, יציאה = 8.5° מעלות, רבנו תם = 72 דקות אחרי השקיעה.
+  const SHABBAT_CITIES = [
+    ['ירושלים', 31.7767, 35.2345],
+    ['תל אביב', 32.0853, 34.7818],
+    ['חיפה', 32.7940, 34.9896],
+    ['באר שבע', 31.2518, 34.7913]
+  ];
+  const SHABBAT_SOURCES = {
+    mishkan: {
+      id: 'mishkan', label: 'משכן שילה',
+      candle: { 'ירושלים': 40, 'תל אביב': 20, 'חיפה': 30, 'באר שבע': 20 },
+      candleRound: Math.round, exitRound: Math.round, rtDegrees: null, rtMinutes: 72,
+      note: 'הדלקת נרות 40 דקות לפני השקיעה בירושלים, 30 בחיפה, 20 בשאר הארץ; יציאה בצאת הכוכבים (8.5°); רבנו תם 72 דקות אחרי השקיעה.',
+      link: 'https://sites.google.com/view/mishkan-shilo/'
+    },
+    hidabroot: {
+      id: 'hidabroot', label: 'הידברות',
+      candle: { 'ירושלים': 40, 'תל אביב': 18, 'חיפה': 30, 'באר שבע': 18 },
+      candleRound: Math.floor, exitRound: Math.ceil, rtDegrees: 16.1, rtMinutes: null,
+      note: 'הדלקת נרות 40 דקות לפני השקיעה בירושלים, 30 בחיפה, 18 בשאר הארץ; יציאה 8.5° מעלות; רבנו תם 16.1° מעלות.',
+      link: 'https://www.hidabroot.org/shabbat'
+    }
+  };
+  function getShabbatTable(date, tz) {
+    const zone = tz || 'Asia/Jerusalem';
+    const civil = civilDateInTZ(date || new Date(), zone);
+    const sat = addDaysUTC(civil, (6 - civil.getUTCDay() + 7) % 7);
+    const fri = addDaysUTC(sat, -1);
+    const base = (d) => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12);
+    const sun = (d, lat, lon, zen, rise) => calcSunTimeUTCMinutes(base(d), lat, lon, zen, rise);
+    const fmt = (d, m) => (m == null || Number.isNaN(m)) ? '--:--' : formatMinutesInTZ(d, m, zone);
+    const sources = Object.keys(SHABBAT_SOURCES).map((key) => {
+      const src = SHABBAT_SOURCES[key];
+      const rows = SHABBAT_CITIES.map(([name, lat, lon]) => {
+        const ss = sun(fri, lat, lon, 90.833, false);
+        const exitM = sun(sat, lat, lon, 90 + 8.5, false);
+        const rtM = src.rtDegrees != null ? sun(sat, lat, lon, 90 + src.rtDegrees, false)
+          : (ss == null ? null : ss + src.rtMinutes);
+        const candleBase = ss == null ? null : src.candleRound(ss) - (src.candle[name] || 18);
+        return {
+          city: name,
+          candle: fmt(fri, candleBase),
+          exit: fmt(sat, exitM == null ? null : src.exitRound(exitM)),
+          rt: fmt(sat, rtM == null ? null : Math.ceil(rtM))
+        };
+      });
+      return { id: src.id, label: src.label, note: src.note, link: src.link, rows };
+    });
+    return { fridayDate: ymdKey(fri), shabbatDate: ymdKey(sat), sources };
+  }
+
+  // תאריך לועזי לתצוגה — תמיד לפי התאריך האמיתי, גם כשמחשבים לפי היום העברי
+  function gregLabel(instant, tz) {
+    try {
+      return (instant || new Date()).toLocaleDateString('he-IL', {
+        timeZone: tz || 'Asia/Jerusalem', day: 'numeric', month: 'long', year: 'numeric'
+      });
+    } catch (e) {
+      return (instant || new Date()).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+  }
+
   // ---- שעון קיץ / חורף ----
   function tzOffsetMinutes(date, tz) {
     const p = {};
@@ -679,6 +754,8 @@
     getMoladim,
     moladFor,
     getShabbatTimes,
+    getShabbatTable,
+    gregLabel,
     getDstInfo,
     civilDateInTZ,
     formatInstant,

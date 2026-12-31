@@ -1295,12 +1295,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px;
 }
 .manual-location .form-input:nth-child(3), .manual-location button { grid-column: 1 / -1; }
-.app-tooltip {
-  position: fixed; z-index: 300; max-width: min(320px, calc(100vw - 16px));
-  padding: 8px 11px; border-radius: 10px; background: #111827; color: #fff;
-  border: 1px solid rgba(255,255,255,.22); box-shadow: 0 8px 28px rgba(0,0,0,.35);
-  font-size: 14px; line-height: 1.4; pointer-events: none; text-align: center;
-}
 .time-warning-card { border: 2px solid #d99a16; }
 .time-warning-body { font-size: 18px; line-height: 1.65; }
 .time-warning-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1349,7 +1343,7 @@ input[type="checkbox"] { width: 26px; height: 26px; flex: 0 0 auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 @media print {
-  .reader-bar, .prayer-time-banner, .app-tooltip { display: none !important; }
+  .reader-bar, .prayer-time-banner { display: none !important; }
   .prayer-section { content-visibility: visible; }
 }
 
@@ -1728,21 +1722,46 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
   line-height: 1.15;
 }
 @media (max-width: 430px) { .brand-title { font-size: 15px; } }
-#btnWakeLock:not(.active) { background: transparent !important; color: inherit !important; box-shadow: none !important; }
-.hero-quick-prayers { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)) !important; gap: 8px !important; }
-.hero-quick-btn { padding: 10px 6px !important; font-size: 15px !important; min-height: 44px !important; }
-.hero-quick-prayers { grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; }
-.hero-quick-btn { padding: 8px 4px !important; font-size: 14px !important; min-height: 40px !important; }
-@media (max-width: 430px) { .hero-quick-btn { font-size: 13px !important; min-height: 38px !important; } }
+/* 12 כפתורי יום־יום — 3 בשורה, 4 שורות מלאות, בלי גלילה */
+.hero-quick-prayers {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-rows: 1fr;
+  gap: 6px !important;
+  width: 100%;
+  max-width: 460px;
+  margin-inline: auto;
+}
+.hero-quick-btn {
+  padding: 8px 4px !important;
+  font-size: 14px !important;
+  min-height: 42px !important;
+  line-height: 1.15;
+  border-radius: 12px;
+  white-space: normal;
+}
+@media (max-width: 430px) { .hero-quick-btn { font-size: 12.5px !important; min-height: 40px !important; padding: 6px 2px !important; } }
 
-.reader-font-row { display: none !important; }
 
 .toast { bottom: auto !important; top: 70px !important; }
-.section-heading { font-size: 26px !important; font-weight: 900 !important; color: var(--accent) !important; text-align: center !important; margin: 30px auto 14px !important; padding: 8px 18px !important; border-top: 2px solid var(--accent) !important; border-bottom: 2px solid var(--accent) !important; background: color-mix(in srgb, var(--accent) 12%, transparent) !important; border-radius: 12px !important; max-width: 420px !important; }
+.section-heading {
+  font-size: 24px; font-weight: 900; letter-spacing: .2px;
+  color: var(--accent); text-align: center;
+  margin: 26px auto 12px; padding: 9px 16px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+  max-width: 460px;
+}
+.section-heading.main-heading { font-size: 27px; }
+.drawer-cat {
+  font-weight: 900; font-size: 16px; color: var(--accent);
+  padding: 10px 4px 6px; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  margin-bottom: 6px;
+}
 .torah-reading { margin-top: 16px; }
 .torah-aliyah-label { color: var(--accent); font-weight: 900; margin: 14px 0 4px; }
-.copyright-details summary { cursor: pointer; text-align: center; padding: 10px; font-weight: 700; }
-.copyright-details { max-width: 720px; margin: 0 auto; }
 @media (min-width: 1024px) {
   .app-main { max-width: min(1600px, 96vw) !important; }
   .prayer-grid, .home-info { max-width: 1500px !important; }
@@ -1750,12 +1769,148 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
   .reader-bar, .quick-nav, .prayer-time-banner { max-width: 100% !important; }
 }
 @media (min-width: 1600px) { .app-main { max-width: 92vw !important; } }
-#btnWakeLock:not(.active) { background: transparent !important; color: inherit !important; border-color: transparent !important; box-shadow: none !important; outline: none !important; }
-.copyright-btn { background:none; border:none; color:inherit; cursor:pointer; font:inherit; font-weight:700; padding:10px; }
-.copyright-card { max-width:640px; text-align:right; line-height:1.7; }
-#copyrightModal .modal-card { background: var(--surface) !important; color: var(--text) !important; border: 1px solid var(--accent) !important; border-radius: 18px !important; padding: 28px !important; max-width: min(640px, 92vw) !important; max-height: 86dvh !important; overflow-y: auto !important; box-shadow: 0 24px 60px rgba(0,0,0,.7) !important; }
-#copyrightModal .modal-close { background: transparent !important; color: var(--text) !important; border: none !important; font-size: 20px !important; cursor: pointer; float: left; }
-#copyrightModal h3 { color: var(--accent); margin-top: 0; }
-#copyrightModal p { line-height: 1.8; margin: 12px 0; }
-#btnWakeLock { color: inherit !important; opacity: 1 !important; filter: none !important; }
-#btnWakeLock:not(.active), #btnWakeLock:not(.active) * { color: inherit !important; background: transparent !important; border-color: transparent !important; box-shadow: none !important; outline: none !important; }
+
+/* =====================================================================
+   גרסה 2.0 — תיקוני מבנה, רוחב מסך, כרטיסים קטנים, באנר זמן וקריאת התורה
+   ===================================================================== */
+
+/* --- 1. מסך מחשב על כל הרוחב --- */
+@media (min-width: 900px) {
+  .app-main { max-width: 100% !important; padding-inline: 18px !important; }
+  .prayer-grid, .home-info { max-width: 100% !important; }
+  .reader-bar, .quick-nav, .prayer-time-banner { max-width: 100% !important; }
+  .prayer-section, .prayer-text { max-width: 100% !important; }
+  .shabbat-sources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}
+
+/* --- 2. כרטיסי תפילות קטנים וממורכזים --- */
+.prayer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  justify-content: center;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.prayer-card {
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+}
+.prayer-card .prayer-card-title { font-size: 15.5px; line-height: 1.2; }
+.prayer-card .prayer-card-desc { font-size: 11.5px; line-height: 1.25; opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.prayer-card .prayer-card-meta { font-size: 10.5px; opacity: .7; }
+.prayer-card .prayer-card-tag { font-size: 10.5px; }
+@media (max-width: 720px) {
+  .prayer-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 7px; }
+  .prayer-card { min-height: 58px; padding: 7px 6px; }
+  .prayer-card .prayer-card-title { font-size: 14.5px; }
+}
+@media (max-width: 380px) {
+  .prayer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* --- 3. כפתור "מסך" כמו שכניו כשלא לחוץ --- */
+#btnWakeLock { background: transparent !important; color: inherit !important; border: 1px solid transparent !important; box-shadow: none !important; opacity: 1 !important; }
+#btnWakeLock:not(.active) span, #btnWakeLock:not(.active) small { color: inherit !important; opacity: 1 !important; }
+#btnWakeLock.active { border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+
+/* --- 4. באנר זמן תפילה: שורה אחת, לא מכסה כפתורים --- */
+.prayer-time-banner {
+  position: static !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 6px auto 8px !important;
+  padding: 8px 10px !important;
+  border-radius: 12px !important;
+  font-size: 14px !important;
+  font-weight: 600;
+  line-height: 1.45 !important;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+.prayer-time-banner .ptb-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+.prayer-time-banner .ptb-icon { flex: 0 0 auto; }
+.prayer-time-banner .ptb-short { flex: 1 1 220px; min-width: 0; }
+.prayer-time-banner .ptb-now { flex: 0 0 auto; font-size: 12.5px; opacity: .8; font-variant-numeric: tabular-nums; }
+.prayer-time-banner .ptb-more {
+  flex: 0 0 auto; min-height: 32px; padding: 4px 12px;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer;
+}
+.prayer-time-banner .ptb-details { margin-top: 6px; font-size: 13px; font-weight: 500; opacity: .92; }
+.prayer-time-banner .ptb-details.hidden { display: none; }
+
+/* --- 5. קריאת התורה: עליות, פסוקים וטעמים --- */
+.torah-reading { margin-top: 14px; }
+.torah-title { color: var(--accent); font-size: 1.05em; margin: 6px 0 2px; }
+.torah-note { font-size: 13px; opacity: .8; margin: 0 0 10px; font-weight: 500; }
+.torah-aliyah { margin: 12px 0; padding: 8px 10px; border-inline-start: 3px solid var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.torah-aliyah-label { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.torah-oleh { font-weight: 900; color: var(--accent); font-size: 1.02em; }
+.torah-ref { font-size: 12.5px; opacity: .85; }
+.torah-verses { margin: 0; line-height: 1.9; font-family: var(--font-prayer); font-weight: var(--prayer-weight); }
+.torah-verse { display: inline; }
+.torah-vnum { font-size: .62em; opacity: .65; margin-inline-end: 2px; font-family: inherit; }
+.torah-chapter {
+  display: inline-block; font-size: 12px; font-weight: 800; color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 999px; padding: 0 8px; margin-inline-end: 6px;
+}
+
+/* --- 6. "הרחמן" בשורה נפרדת --- */
+.prayer-text p.rachman-lines { line-height: 1.95; }
+.prayer-text p.rachman-lines br { content: ""; display: block; margin-top: .25em; }
+
+/* --- 7. מגדיל ישועות מלכו בימים שיש מוסף --- */
+.mizmor-hashem { color: var(--accent) !important; font-weight: 900; }
+
+/* --- 8. זכויות יוצרים: שורה אחת + חלון מסודר --- */
+.app-footer { padding: 18px 10px 26px; text-align: center; }
+.copyright-line {
+  background: none; border: 0; color: var(--text-muted);
+  font: inherit; font-size: 13px; font-weight: 700; line-height: 1.5;
+  cursor: pointer; padding: 8px 6px; max-width: 100%;
+  white-space: normal; text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.copyright-line:hover { color: var(--accent); }
+#copyrightModal .modal-card {
+  max-width: min(680px, 94vw);
+  width: 100%;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden;
+}
+#copyrightModal .modal-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#copyrightModal .modal-header h3 { margin: 0; color: var(--accent); font-size: 19px; }
+#copyrightModal .modal-body { padding: 16px 18px 20px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#copyrightModal p { line-height: 1.75; margin: 10px 0; font-size: 15px; }
+#copyrightModal .copyright-version { font-size: 13px; opacity: .8; margin-top: 16px; }
+@media (max-width: 480px) {
+  #copyrightModal .modal-card { max-width: 100vw; max-height: 92dvh; border-radius: 16px 16px 0 0; }
+  #copyrightModal p { font-size: 14.5px; }
+}
+
+/* --- 9. חלון זמן תפילה --- */
+.time-warning-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.time-warning-actions button { min-height: 52px; font-size: 16.5px; }
+.time-warning-body .tw-clock { font-size: 14px; opacity: .85; font-variant-numeric: tabular-nums; }
+@media (max-width: 380px) {
+  .time-warning-actions { grid-template-columns: 1fr; }
+}
+
+/* --- 10. חזרה להיום --- */
+#btnBackToToday { font-size: 13px; font-weight: 700; margin-inline-start: 6px; }
+
+/* שם היום בחלון עבר זמן תפילה */
+.time-warning-body .tw-day { font-weight: 800; color: var(--accent); }

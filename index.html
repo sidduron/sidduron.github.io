@@ -119,27 +119,27 @@
       </section>
 
       <footer class="app-footer">
-        <p>sidduron — סידור מלא בעדות המזרח, אשכנז, ספרד ותימן בלדי · עובד גם ללא אינטרנט (PWA)</p>
-        <button id="btnCopyright" class="copyright-btn">© כל הזכויות שמורות למאיר חדד · sidduron</button>
-<div id="copyrightModal" class="modal hidden"><div class="modal-card copyright-card">
-<button class="modal-close" id="btnCopyrightClose" aria-label="סגור">✕</button>
-<h3>זכויות יוצרים — sidduron</h3>
-<p>© כל הזכויות שמורות למאיר חדד. האפליקציה, העיצוב, המבנה, הקוד והסידור — אין להעתיק, לשכפל, להפיץ, לפרסם או לעשות שימוש מסחרי בלא רשות בכתב מבעל הזכויות.</p>
-<p>הטקסטים ממקורות פתוחים: ספריא (Sefaria-Export) — סידורים ומחזורי עדות המזרח, אשכנז וספרד, סליחות, הגדה, קינות, תהילים ומגילות על פי המסורה; ויקיטקסט (CC-BY-SA) — תימן בלדי והשלמות. המקור מצוין בכל קטע.</p>
-<p><strong>מה עדיין חסר במקורות הפתוחים:</strong> עדות המזרח — נוסח מלא של תיקון ליל שבועות ובקשות; תימן בלדי — חלקים משבת, ראש חודש, רגלים, סליחות אלול ויום הכיפורים, ואין נוסח תימן שאמי מלא ומהימן במקור פתוח. לא הומצא טקסט ולא הושלם מנוסח אחר.</p>
-<p>מנהגים וזמנים משתנים בין קהילות; הזמנים מחושבים אוטומטית — אין לסמוך עליהם ב־100% ללא בדיקה מתאימה מראש, הלכתית ומדויקת. להלכה למעשה יש לשאול רב.</p>
-</div></div>
+        <button id="btnCopyright" class="copyright-line" aria-haspopup="dialog">sidduron — סידור תפילה מלא לכל הנוסחים · עובד גם ללא אינטרנט · © כל הזכויות שמורות למאיר חדד</button>
+        <div id="copyrightModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="copyrightTitle">
+          <div class="modal-card copyright-card">
+            <div class="modal-header">
+              <h3 id="copyrightTitle">זכויות יוצרים — sidduron</h3>
+              <button class="icon-btn" id="btnCopyrightClose" aria-label="סגור">✕</button>
+            </div>
+            <div class="modal-body">
+              <p>© כל הזכויות שמורות למאיר חדד. האפליקציה, העיצוב, המבנה, הקוד והסידור — אין להעתיק, לשכפל, להפיץ, לפרסם או לעשות שימוש מסחרי בלא רשות בכתב מבעל הזכויות.</p>
+              <p><strong>המקורות:</strong> ספריא (Sefaria-Export) — סידורים ומחזורי עדות המזרח, אשכנז וספרד, סליחות, הגדה, קינות, תהילים ומגילות על פי המסורה; ויקיטקסט (CC-BY-SA) — תימן בלדי והשלמות; מקרא על פי המסורה (MAM) — טקסט קריאת התורה עם טעמי המקרא. המקור מצוין בכל קטע.</p>
+              <p><strong>מה עדיין חסר במקורות הפתוחים:</strong> עדות המזרח — נוסח מלא של תיקון ליל שבועות ובקשות; תימן בלדי — חלקים משבת, ראש חודש, רגלים, סליחות אלול ויום הכיפורים, ואין נוסח תימן שאמי מלא ומהימן במקור פתוח. לא הומצא טקסט ולא הושלם מנוסח אחר.</p>
+              <p><strong>זמנים:</strong> מחושבים אוטומטית לפי המיקום והשיטה, וזמני השבת מוצגים לפי הקבועים של משכן שילה והידברות עם קישור לטבלה הרשמית. אין לסמוך עליהם ב־100% ללא בדיקה מתאימה מראש, הלכתית ומדויקת.</p>
+              <p class="copyright-version">גרסה <span id="appVersionLabel">2.0.0</span> · מנהגים וזמנים משתנים בין קהילות; להלכה למעשה יש לשאול רב.</p>
+            </div>
+          </div>
+        </div>
       </footer>
     </section>
 
     <!-- מסך תצוגת תפילה -->
     <section id="prayerView" class="view hidden">
-      <div class="reader-font-row">
-        <label for="readerFontSelect">גופן:</label>
-        <select id="readerFontSelect" class="reader-font-select" aria-label="בחירת גופן לתפילה"></select>
-        <span id="readerFontSize" class="reader-font-size"></span>
-        <button id="btnBoldToggle" class="reader-nav-btn bold-toggle active" aria-label="מודגש בכל האפליקציה" aria-pressed="true">B</button>
-      </div>
       <div class="reader-bar" aria-label="בחירת מקום קריאה">
         <button id="btnPrevSection" class="reader-nav-btn" aria-label="קטע קודם">›</button>
         <label class="reader-select-wrap"><span>איפה לקרוא?</span>
@@ -546,8 +546,8 @@
       <div class="modal-body">
         <div id="timeWarningBody" class="time-warning-body"></div>
         <div class="editor-actions time-warning-actions">
-          <button id="btnContinuePrayer" class="primary-btn">המשך בכל זאת — היום הנכנס</button>
-          <button id="btnPrevDayPrayer" class="secondary-btn">פתח את היום שעבר</button>
+          <button id="btnPrevDayPrayer" class="secondary-btn">היום שעבר</button>
+          <button id="btnContinuePrayer" class="primary-btn">היום הנכנס</button>
         </div>
       </div>
     </div>

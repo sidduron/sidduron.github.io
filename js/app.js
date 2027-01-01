@@ -185,7 +185,9 @@
     const t = window.SIDDUR_TEXT && window.SIDDUR_TEXT[id];
     if (!p || !t) return false;
     p.sections.forEach((sec) => { if (!sec.text && t[sec.id] != null) sec.text = t[sec.id]; });
-    return p.sections.every((sec) => !!sec.text);
+    const ok = p.sections.every((sec) => !!sec.text);
+    if (ok) prayerHtmlCache.clear();
+    return ok;
   }
   function ensurePrayerText(id) {
     const p = prayerById(id);
@@ -286,6 +288,39 @@
     let clean = sanitizeCache.get(section);
     if (clean === undefined) { clean = sanitizeHtml(section.text); sanitizeCache.set(section, clean); }
     return applyTokens(clean);
+  }
+  let lastSearchQuery = '';
+  // הדגשת מילת החיפוש בקטע שנפתח מתוצאות חיפוש (מתעלם מניקוד)
+  function markSearchHit(query, sectionId) {
+    const q = plainOf(query || '');
+    if (!q || q.length < 2) return;
+    const root = $('prayerContent');
+    const sec = sectionId ? root.querySelector('#sec-' + sectionId) : null;
+    const scope = sec || root;
+    const nodes = [];
+    const w = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    let n; while ((n = w.nextNode())) nodes.push(n);
+    for (const node of nodes) {
+      const raw = node.nodeValue || '';
+      if (!raw.trim()) continue;
+      let stripped = ''; const map = [];
+      for (let i = 0; i < raw.length; i++) {
+        if (/[\u0591-\u05C7]/.test(raw[i])) continue;
+        stripped += raw[i]; map.push(i);
+      }
+      const idx = stripped.indexOf(q);
+      if (idx < 0) continue;
+      const startRaw = map[idx];
+      const endRaw = idx + q.length - 1 < map.length ? map[idx + q.length - 1] + 1 : raw.length;
+      const range = document.createRange();
+      range.setStart(node, startRaw);
+      range.setEnd(node, endRaw);
+      const mark = document.createElement('mark');
+      mark.className = 'search-hit';
+      try { range.surroundContents(mark); } catch (e) { continue; }
+      mark.scrollIntoView({ block: 'center', behavior: 'auto' });
+      return;
+    }
   }
   function stripNikudInDom(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -580,7 +615,7 @@
       if (i.isHallelFull) callout(i.isChanukah ? 'chanukah' : 'regalim', 'הלל היום', 'היום אומרים הלל שלם אחרי העמידה.', 'hallel', 'פתח הלל');
       else if (i.isHallelHalf) callout(i.isRoshChodesh ? 'roshchodesh' : 'regalim', 'הלל היום', 'היום אומרים חצי הלל אחרי העמידה.', 'hallel', 'פתח הלל');
       if (i.dow === 1 || i.dow === 4 || i.isRoshChodesh || i.isTaanit || i.isChanukah || i.isPurim)
-        callout(i.isRoshChodesh ? 'roshchodesh' : i.isTaanit ? 'fast' : i.isChanukah ? 'chanukah' : i.isPurim ? 'purim' : 'torah', 'קריאת התורה היום', 'פרשת ' + (SiddurCalendar.getParasha(currentDate(), location().tz).name || '') + ' — עליות: כהן, לוי, ישראל' + (i.isShabbat ? ', רביעי, חמישי, שישי, שביעי, מפטיר' : '') + '. קריאת התורה בשחרית.', null);
+        callout(i.isRoshChodesh ? 'roshchodesh' : i.isTaanit ? 'fast' : i.isChanukah ? 'chanukah' : i.isPurim ? 'purim' : 'torah', 'קריאת התורה היום', 'פרשת ' + (SiddurCalendar.getParasha(jewishDate(), location().tz).name || '') + ' — עליות: כהן, לוי, ישראל' + (i.isShabbat ? ', רביעי, חמישי, שישי, שביעי, מפטיר' : '') + '. קריאת התורה בשחרית.', null);
       if (i.isTaanit) callout('fast', 'צום היום',
         'היום ' + (i.fastName || 'צום') + ' — עננו בעמידה, אבינו מלכנו, וקריאת התורה במנחה.', 'fasts', 'פתח תפילות צום');
       if (i.isElulSelichot || i.isAseretYemeiTeshuva)
@@ -632,7 +667,14 @@
 
   function bindOpenButtons(root) {
     root.querySelectorAll('[data-open-prayer]').forEach((b) =>
-      b.addEventListener('click', () => openPrayer(b.dataset.openPrayer, b.dataset.openSection || null)));
+      b.addEventListener('click', () => {
+        const isSearch = b.classList.contains('search-result');
+        const q = isSearch ? lastSearchQuery : '';
+        const sec = b.dataset.openSection || null;
+        Promise.resolve(openPrayer(b.dataset.openPrayer, sec)).then(() => {
+          if (q) setTimeout(() => markSearchHit(q, sec), 120);
+        });
+      }));
   }
 
   // ---- חלון זמן תפילה והתראה ----
@@ -800,11 +842,11 @@
     const w = st.window;
     const wDay = windowDayLabel(w);
     const today = info().formattedHebrew;
-    const dayLine = st.state === 'late'
-      ? 'הזמן הזה הוא של ' + wDay + '. היום הנכנס הוא ' + today + '.'
-      : st.state === 'early'
-        ? 'הזמן הזה הוא של ' + wDay + ' (עוד לפניו). היום הנוכחי הוא ' + today + '.'
-        : '';
+    const dayLine = (st.state !== 'late' && st.state !== 'early') || !wDay || wDay === today
+      ? ''
+      : st.state === 'late'
+        ? 'הזמן הזה הוא של ' + wDay + '. היום הנכנס הוא ' + today + '.'
+        : 'הזמן הזה הוא של ' + wDay + ' (עוד לפניו). היום הנוכחי הוא ' + today + '.';
     $('timeWarningTitle').textContent = title;
     $('timeWarningBody').innerHTML =
       '<p><strong>' + esc(prayerById(id) ? prayerById(id).title : id) + '</strong></p>' +
@@ -840,7 +882,7 @@
     return '📍 ' + l.name + (l.accuracy ? ' · ±' + Math.round(l.accuracy) + ' מ׳' : '');
   }
   function shabbatTableHtml() {
-    const table = SiddurCalendar.getShabbatTable(currentDate(), location().tz);
+    const table = SiddurCalendar.getShabbatTable(jewishDate(), location().tz);
     return table.sources.map((src) => {
       const jer = src.rows.find((r) => r.city === 'ירושלים');
       const forty = jer && jer.candle40 && jer.candle40 !== '--:--'
@@ -877,16 +919,16 @@
         esc(b.prayerId) + '">' + esc(b.label) + '</button>'
       : '<span class="insertion-chip' + (b.highlight ? ' highlight' : '') + '">' + esc(b.label) + '</span>').join('');
     bindOpenButtons($('activeInsertionsBar'));
-    const allZ = SiddurCalendar.calculateZmanim(currentDate(), location());
+    const allZ = SiddurCalendar.calculateZmanim(jewishDate(), location());
     $('zmanimStrip').innerHTML = allZ.filter((z) => z.main)
       .map((z) => '<span class="zman"><small>' + esc(z.name) +
         '</small><strong>' + esc(z.time) + '</strong></span>').join('');
     $('allZmanim').innerHTML = allZ.map((z) =>
       '<span class="zman"><small>' + esc(z.name) + '</small><strong>' + esc(z.time) + '</strong></span>').join('');
-    const parasha = SiddurCalendar.getParasha(currentDate(), location().tz);
+    const parasha = SiddurCalendar.getParasha(jewishDate(), location().tz);
     const daf = SiddurCalendar.getDafYomi(currentDate(), location().tz);
-    const moladim = SiddurCalendar.getMoladim(currentDate(), location().tz);
-    const shabbatTimes = SiddurCalendar.getShabbatTimes(currentDate(), location(),
+    const moladim = SiddurCalendar.getMoladim(jewishDate(), location().tz);
+    const shabbatTimes = SiddurCalendar.getShabbatTimes(jewishDate(), location(),
       { candleMinutes: state.candleMinutes, havdalahDegrees: state.havdalahDegrees });
     const dst = SiddurCalendar.getDstInfo(currentDate(), location().tz);
     const infoCards = [
@@ -979,6 +1021,13 @@
       else if (plainOf(e.section.title).includes(q) || !seen.has(e.prayer.id)) results.push(e);
       if (results.length >= 60) break;
     }
+    lastSearchQuery = query;
+    // התאמה על גבול מילה קודם להתאמה בתוך מילה (למשל "ברכנו" לפני "ויברכנו")
+    const atWordStart = (r) => {
+      const i = r.hay.indexOf(q);
+      return i <= 0 || /[\s.,:;!?\-\u2013\u2014"'\u05f3\u05f4()\[\]]/.test(r.hay[i - 1]);
+    };
+    results.sort((a, b) => (atWordStart(b) ? 1 : 0) - (atWordStart(a) ? 1 : 0));
     if (!results.length) return '<p class="muted-note">לא נמצאו תוצאות עבור ״' + esc(query) + '״.</p>';
     return '<h2 class="section-heading">תוצאות חיפוש</h2><div class="search-results">' + results.map((r) => {
       const idx = r.hay.indexOf(q);
@@ -1256,6 +1305,10 @@
     }
     if (!(opts && opts.skipTimeCheck) && maybeWarnPrayerTime(id, sectionId)) return;
     await ensurePrayerText(id);
+    // תפילות שמשולבות כאן (למשל ברכות השחר בתוך שחרית) — הטקסט שלהן בקובץ נפרד
+    for (const srcId of Object.keys(MERGED_INTO)) {
+      if (MERGED_INTO[srcId].includes(id) && prayerById(srcId)) await ensurePrayerText(srcId);
+    }
     currentPrayerId = id; closeDrawer();
     $('homeView').classList.add('hidden');
     $('prayerView').classList.remove('hidden');

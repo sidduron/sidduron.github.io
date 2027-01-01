@@ -511,8 +511,6 @@ body {
 
 /* Prayer Sections */
 .prayer-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 800px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1111,7 +1109,6 @@ body.no-highlight-insertions .prayer-insertion {
 }
 
 @media print {
-  .prayer-section { content-visibility: visible; contain-intrinsic-size: none; }
   .app-header, .quick-nav, .floating-toolbar, .drawer, .backdrop, .prayer-nav-footer, .section-edit-btn, .edit-banner {
     display: none !important;
   }
@@ -1260,7 +1257,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 .prayer-time-banner.open { border-color: #2f9e5f; }
 .prayer-time-banner.late, .prayer-time-banner.out { border-color: var(--danger); }
 .prayer-time-banner.early { border-color: #d99a16; }
-.prayer-section { content-visibility: auto; contain-intrinsic-size: auto 700px; }
+.prayer-section { }
 .prayer-text {
   text-align: var(--prayer-align); font-weight: var(--prayer-weight);
 }
@@ -1347,11 +1344,11 @@ input[type="checkbox"] { width: 26px; height: 26px; flex: 0 0 auto; }
 }
 @media print {
   .reader-bar, .prayer-time-banner { display: none !important; }
-  .prayer-section { content-visibility: visible; }
+  .prayer-section { }
 }
 
 /* ===== תיקוני ניווט, באנר וצ׳יפים ===== */
-.prayer-section { content-visibility: visible; contain-intrinsic-size: none; }
+.prayer-section { }
 .prayer-time-banner {
   border: 2px solid var(--border); margin: 10px auto 14px;
   position: relative; z-index: 1; box-shadow: 0 0 0 1px rgba(0,0,0,.25);
@@ -1948,3 +1945,12 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 .shabbat-badge { display:inline-block; margin:0 0 8px; padding:3px 10px; border-radius:999px; font-size:.78em; }
 .shabbat-badge.exact { background:rgba(80,200,120,.18); color:#7fe0a0; border:1px solid rgba(80,200,120,.45); }
 .shabbat-badge.calc { background:rgba(255,190,80,.14); color:#f0c674; border:1px solid rgba(255,190,80,.4); }
+
+/* הדגשת מילת החיפוש בקטע שנפתח */
+mark.search-hit {
+  background: var(--accent, #e5be5f);
+  color: #111;
+  border-radius: 3px;
+  padding: 0 2px;
+  box-shadow: 0 0 0 2px rgba(229, 190, 95, .35);
+}

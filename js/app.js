@@ -19,7 +19,7 @@
   };
   const APP_VERSION = '2.0.0';
   // תג בנייה: מצורף לכתובות קבצי הטקסט כדי ששום מטמון לא יגיש גרסה לא תואמת
-  const BUILD_TAG = 'v85';
+  const BUILD_TAG = 'v86';
   // תפילות שמשולבות בתוך תפילה אחרת ואינן מוצגות עוד ככרטיס נפרד
   const MERGED_INTO = { 'birkot-hashachar': ['shacharit', 'shacharit-shabbat'] };
   const isMerged = (id) => Object.prototype.hasOwnProperty.call(MERGED_INTO, id);
@@ -183,6 +183,7 @@
     } catch (e) { /* ignore */ }
     return info();
   }
+  let nusachGap = false;
   // איזו תפילה מוגשת בפועל: תוכן התפילה הולך אחרי היום העברי שלה
   function resolvePrayerForDay(id) {
     const i = prayerDayInfo(id);
@@ -211,6 +212,23 @@
     if (!list) return id;
     for (const [cond, target] of list) if (cond && target && has(target)) return target;
     return id;
+  }
+  // מה הייתה התפילה הנכונה ליום הזה, גם אם הנוסח הנוכחי אינו כולל אותה
+  function idealPrayerForDay(id) {
+    const i = prayerDayInfo(id);
+    const rules = {
+      'shacharit': [[i.isRoshHashanah, 'rosh-hashana-shacharit'], [i.isYomKippur, 'yom-kippur-shacharit'],
+        [i.isPesach, 'pesach'], [i.isSukkot, 'sukkot'], [i.isShavuot, 'shavuot'],
+        [i.isShminiAtzeret, 'shemini-atzeret'], [i.isShabbat, 'shacharit-shabbat']],
+      'mincha': [[i.isShabbat, 'mincha-shabbat']],
+      'arvit': [[i.isRoshHashanah, 'rosh-hashana-arvit'], [i.isYomKippur, 'yom-kippur-arvit'],
+        [i.isPesach, 'pesach'], [i.isSukkot, 'sukkot'], [i.isShavuot, 'shavuot'],
+        [i.isShminiAtzeret, 'shemini-atzeret'], [i.isShabbat, 'arvit-shabbat']]
+    };
+    const list = rules[id];
+    if (!list) return null;
+    const hit = list.find(([cond]) => cond);
+    return hit ? hit[1] : null;
   }
   // היום העברי של רגע נתון (כולל מעבר היום בשקיעה)
   function hebrewDayOfInstant(d) {
@@ -1552,6 +1570,8 @@
     }
     // תוכן התפילה לפי היום העברי שלה (ערבית בערב שבת = ערבית של שבת)
     const forDay = resolvePrayerForDay(id);
+    const ideal = idealPrayerForDay(id);
+    nusachGap = !!(ideal && ideal !== forDay);
     if (forDay !== id) {
       openPrayer(forDay, sectionId, Object.assign({}, opts, { dayInfo: prayerDayInfo(id) }));
       return;
@@ -1607,7 +1627,9 @@
     $('prayerHeaderMeta').innerHTML = '<div class="prayer-meta-title">' + esc(p.title) + '</div>' +
       '<div class="prayer-meta-sub">' + esc(p.desc || '') + '</div>' +
       '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer">הדפסה</button></div>' +
-      insertionsBoxHtml(id, viewDayInfo);
+      insertionsBoxHtml(id, viewDayInfo) +
+      (nusachGap ? '<div class="nusach-gap-note">בנוסח ' + esc(NUSACHES[state.nusach].label) +
+        ' אין במהדורה זו את התפילה המתאימה ליום הזה — מוצג נוסח החול.</div>' : '');
     $('btnPrintPrayer').addEventListener('click', () => window.print());
     const renderKey = [id, state.nusach, hebrewKeyOf(prayerDayInfo(id)), state.showNikud ? 1 : 0,
       state.showInstructions ? 1 : 0, Object.keys(state.edits).length, editMode ? 1 : 0].join('|');

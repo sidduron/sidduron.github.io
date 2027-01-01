@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sidduron-v82';
+const CACHE_NAME = 'sidduron-v83';
 const ASSETS = [
   './',
   './index.html',
@@ -94,7 +94,7 @@ self.addEventListener('fetch', (event) => {
   // קוד ומסמכים: קודם רשת (כדי שעדכון באתר ייכנס מיד), ואם אין רשת — מהמטמון
   if (isCodeOrDoc) {
     event.respondWith(
-      fetch(event.request)
+      fetch(event.request, { cache: 'no-store' })
         .then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const copy = res.clone();
@@ -126,4 +126,9 @@ self.addEventListener('fetch', (event) => {
         .catch(() => caches.match('./index.html'));
     })
   );
+});
+
+// הודעה מהדף: להפעיל את הגרסה החדשה מיד
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });

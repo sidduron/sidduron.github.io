@@ -19,7 +19,7 @@
   };
   const APP_VERSION = '2.0.0';
   // תג בנייה: מצורף לכתובות קבצי הטקסט כדי ששום מטמון לא יגיש גרסה לא תואמת
-  const BUILD_TAG = 'v82';
+  const BUILD_TAG = 'v83';
   // תפילות שמשולבות בתוך תפילה אחרת ואינן מוצגות עוד ככרטיס נפרד
   const MERGED_INTO = { 'birkot-hashachar': ['shacharit', 'shacharit-shabbat'] };
   const isMerged = (id) => Object.prototype.hasOwnProperty.call(MERGED_INTO, id);
@@ -362,7 +362,7 @@
         box.innerHTML = '<div class="load-error">הטקסט של הקטע לא נטען. ' +
           '<button class="link-btn" data-reload-text="1">טען מחדש את הגרסה</button></div>';
         const b = box.querySelector('[data-reload-text]');
-        if (b) b.addEventListener('click', () => forceReload());
+        if (b) b.addEventListener('click', () => clearCachesAndReload());
       });
     }
   }
@@ -380,14 +380,125 @@
       av.textContent = base + (mine.length ? ' · מטמון ' + mine.join(',') : '');
     }).catch(() => {});
   }
-  async function forceReload() {
+  function updateUi(msg) {
+    const el = $('updateStatus');
+    if (el) el.textContent = msg || '';
+  }
+  function clearCachesAndReload() {
+    // טוענים מחדש עם כתובת חדשה (עוקפת את מטמון הדפדפן), ומנקים את מטמוני ה-SW ברקע
+    const url = window.location.pathname + '?v=' + Date.now();
     try {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.unregister()));
-      const keys = await caches.keys();
-      await Promise.all(keys.map((k) => caches.delete(k)));
+      if ('caches' in window) {
+        caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
+      }
     } catch (e) { /* ignore */ }
-    location.replace(location.pathname + '?v=' + Date.now());
+    setTimeout(() => { window.location.replace(url); }, 60);
+  }
+  // בדיקת עדכון: מפעילה את ה-Service Worker החדש וטוענת מחדש כשהוא משתלט
+  let updateInFlight = false;
+  function applyNewVersion() {
+    if (document.__siddurReloading) return;
+    // לא קוטעים קריאה באמצע: מציעים עדכון בלחיצה, ומעדכנים כשחוזרים הביתה
+    const busy = currentPrayerId || document.querySelector('.modal:not(.hidden)');
+    if (busy) {
+      updateUi('גרסה חדשה זמינה');
+      const el = $('updateStatus');
+      if (el) {
+        el.innerHTML = 'גרסה חדשה זמינה · <button class="link-btn" id="btnApplyUpdate">עדכן עכשיו</button>';
+        const b = el.querySelector('#btnApplyUpdate');
+        if (b) b.addEventListener('click', () => { document.__siddurReloading = true; updateUi('מעדכן…'); window.location.reload(); });
+      }
+      pendingReload = true;
+      return;
+    }
+    document.__siddurReloading = true;
+    updateUi('מעדכן לגרסה חדשה…');
+    setTimeout(() => window.location.reload(), 350);
+  }
+  let pendingReload = false;
+  async function checkForUpdate(manual) {
+    if (!('serviceWorker' in navigator)) {
+      if (manual) { updateUi('הדפדפן לא תומך בעדכון אוטומטי — מנקה מטמון'); clearCachesAndReload(); }
+      return false;
+    }
+    if (updateInFlight) return false;
+    updateInFlight = true;
+    if (manual) updateUi('בודק עדכון…');
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        if (manual) { updateUi('אין Service Worker רשום — מרענן'); clearCachesAndReload(); }
+        updateInFlight = false;
+        return false;
+      }
+      // מה הגרסה שמופיעה באתר עכשיו? קריאה עם עקיפת מטמון, כי קובץ ה-SW נשמר במטמון הדפדפן/CDN
+      let remote = '';
+      try {
+        const res = await fetch('./sw.js?ts=' + Date.now(), { cache: 'no-store' });
+        const txt = await res.text();
+        const m = txt.match(/CACHE_NAME\s*=\s*['\"]([^'\"]+)['\"]/);
+        remote = m ? m[1] : '';
+      } catch (e) { /* offline */ }
+      const local = 'sidduron-' + BUILD_TAG;
+      if (!remote) {
+        if (manual) updateUi('אין חיבור — לא ניתן לבדוק עדכון');
+        updateInFlight = false;
+        return false;
+      }
+      if (remote === local) {
+        if (manual) updateUi('הגרסה מעודכנת (' + BUILD_TAG + ')');
+        updateInFlight = false;
+        return false;
+      }
+      // יש גרסה אחרת באתר: מנסים את מסלול ה-SW הרגיל
+      updateUi('נמצאה גרסה חדשה — מתקין…');
+      let found = false;
+      const onFound = () => { found = true; };
+      reg.addEventListener('updatefound', onFound);
+      await reg.update();
+      for (let i = 0; i < 24 && !found && !reg.installing && !reg.waiting; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      reg.removeEventListener('updatefound', onFound);
+      const worker = reg.installing || reg.waiting;
+      if (!found && !worker) {
+        // ה-SW לא זז (קובץ ישן במטמון ה-CDN) — מרעננים בכוח
+        updateUi('מנקה מטמון וטוען את הגרסה החדשה…');
+        clearCachesAndReload();
+        updateInFlight = false;
+        return true;
+      }
+      updateUi('מוריד גרסה חדשה…');
+      await new Promise((resolve) => {
+        if (!worker) return resolve();
+        if (worker.state === 'installed' || worker.state === 'activated') return resolve();
+        const onState = () => { if (worker.state === 'installed' || worker.state === 'activated' || worker.state === 'redundant') { worker.removeEventListener('statechange', onState); resolve(); } };
+        worker.addEventListener('statechange', onState);
+        setTimeout(resolve, 45000);
+      });
+      if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      if (reg.installing && reg.installing.state === 'installed') reg.installing.postMessage({ type: 'SKIP_WAITING' });
+      // controllerchange יטען מחדש; אם לא הגיע תוך 6 שניות — טוענים מחדש בכל מקרה
+      setTimeout(() => { if (!document.__siddurReloading) applyNewVersion(); }, 6000);
+      updateInFlight = false;
+      return true;
+    } catch (e) {
+      if (manual) updateUi('בדיקת העדכון נכשלה — מנקה מטמון וטוען מחדש');
+      updateInFlight = false;
+      if (manual) setTimeout(clearCachesAndReload, 800);
+      return false;
+    }
+  }
+  function initAutoUpdate() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.addEventListener('controllerchange', () => applyNewVersion());
+    window.addEventListener('load', () => setTimeout(() => checkForUpdate(false), 2500));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (pendingReload) { applyNewVersion(); return; }
+      checkForUpdate(false);
+    });
+    setInterval(() => checkForUpdate(false), 10 * 60 * 1000);
   }
   function stripNikudInDom(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -1737,7 +1848,8 @@
     setInterval(liveTick, 20000);
     updateVersionLabel();
     const fu = $('btnForceUpdate');
-    if (fu) fu.addEventListener('click', forceReload);
+    if (fu) fu.addEventListener('click', () => checkForUpdate(true));
+    initAutoUpdate();
     // מיקום אמיתי בהפעלה הראשונה (אם המשתמש לא בחר מיקום)
     if (!state.location && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition((pos) => {
@@ -1924,7 +2036,7 @@
     const inPrayer = !$('prayerView').classList.contains('hidden');
     const y = window.scrollY;
     const show = !inPrayer || y <= 240 || y < lastScrollY;
-    const hide = inPrayer && y > 240 && y > lastScrollY && Date.now() > gotoLockUntil;
+    const hide = y > 240 && y > lastScrollY && Date.now() > gotoLockUntil;
     if (show || hide) {
       document.querySelector('.reader-bar')?.classList.toggle('bar-hidden', hide);
       document.querySelector('.app-header')?.classList.toggle('bar-hidden', hide);

@@ -19,7 +19,7 @@
   };
   const APP_VERSION = '2.0.0';
   // תג בנייה: מצורף לכתובות קבצי הטקסט כדי ששום מטמון לא יגיש גרסה לא תואמת
-  const BUILD_TAG = 'v83';
+  const BUILD_TAG = 'v84';
   // תפילות שמשולבות בתוך תפילה אחרת ואינן מוצגות עוד ככרטיס נפרד
   const MERGED_INTO = { 'birkot-hashachar': ['shacharit', 'shacharit-shabbat'] };
   const isMerged = (id) => Object.prototype.hasOwnProperty.call(MERGED_INTO, id);
@@ -164,6 +164,36 @@
     return now;
   }
   const info = () => SiddurCalendar.getHalachicInfo(jewishDate(), location().tz || 'Asia/Jerusalem');
+  // תפילות הערב: הזמן שלהן שייך ליום העברי שנכנס בשקיעה
+  const EVENING_PRAYERS = ['arvit', 'arvit-shabbat', 'rosh-hashana-arvit', 'yom-kippur-arvit',
+    'shema-hamita', 'kiddush-levana', 'tikkun-chatzot', 'megillat-eicha'];
+  const isEveningPrayer = (id) => EVENING_PRAYERS.includes(id);
+  // היום העברי שאליו שייכת תפילה: ערבית שלפני השקיעה = היום שנכנס
+  function prayerDayInfo(prayerId) {
+    if (state.dateOverride || viewDay) return info();
+    if (!isEveningPrayer(prayerId)) return info();
+    try {
+      const now = currentDate();
+      const z = SiddurCalendar.zmanimMap(now, location());
+      if (z.sunset && now.getTime() < z.sunset.instant.getTime()) {
+        const tz = location().tz || 'Asia/Jerusalem';
+        const civil = SiddurCalendar.civilDateInTZ(now, tz);
+        return SiddurCalendar.getHalachicInfo(new Date(civil.getTime() + 86400000), tz);
+      }
+    } catch (e) { /* ignore */ }
+    return info();
+  }
+  // היום העברי של רגע נתון (כולל מעבר היום בשקיעה)
+  function hebrewDayOfInstant(d) {
+    try {
+      const tz = location().tz || 'Asia/Jerusalem';
+      const civil = SiddurCalendar.civilDateInTZ(d, tz);
+      const z = SiddurCalendar.zmanimMap(d, location());
+      const day = (z.sunset && d.getTime() >= z.sunset.instant.getTime())
+        ? new Date(civil.getTime() + 86400000) : civil;
+      return SiddurCalendar.getHalachicInfo(day, tz).formattedHebrew;
+    } catch (e) { return ''; }
+  }
   // האם התאריך העברי כבר התחלף בשקיעה (היום העברי הוא היום שאחרי התאריך האזרחי)
   function hebrewDayShifted() {
     try {
@@ -508,7 +538,8 @@
 
   // תוספות להיום — רק מה שנאמר בתפילה הזאת, ולא תוספות של תפילה אחרת
   function insertionsBoxHtml(prayerId) {
-    const i = info(), t = tokens(), rows = [];
+    const i = prayerDayInfo(prayerId);
+    const t = data().getDynamicTokens(i, state.names), rows = [];
     const weekdayAmidah = ['shacharit', 'mincha', 'arvit', 'rosh-chodesh', 'fasts', 'tisha-bav',
       'rosh-hashana-shacharit', 'rosh-hashana-arvit', 'yom-kippur-shacharit', 'yom-kippur-arvit',
       'yom-kippur-musaf-neila', 'yom-kippur-erev'].includes(prayerId);
@@ -593,7 +624,8 @@
     const isAmidah = amidahPrayers.includes(prayerId);
     const isBirkat = prayerId === 'birkat-hamazon';
     if (!isAmidah && !isBirkat) return;
-    const i = info(), t = tokens();
+    const i = prayerDayInfo(prayerId);
+    const t = data().getDynamicTokens(i, state.names);
     const yaalehKind = i.isRoshChodesh ? 'roshchodesh' : 'regalim';
     const nisimKind = i.isChanukah ? 'chanukah' : 'purim';
     const root = $('prayerContent');
@@ -976,8 +1008,7 @@
   // לאיזה יום עברי שייך חלון הזמן הזה (לפי תחילת החלון: ערבית שאחרי השקיעה = היום הנכנס)
   function windowDayLabel(w) {
     if (!w || !w.start) return '';
-    try { return SiddurCalendar.getHalachicInfo(w.start, location().tz || 'Asia/Jerusalem').formattedHebrew; }
-    catch (e) { return ''; }
+    return hebrewDayOfInstant(w.start);
   }
   function windowTitle(w) {
     const d = windowDayLabel(w);
@@ -1500,7 +1531,7 @@
     $('prayerView').classList.remove('hidden');
     $('floatingToolbar').classList.remove('hidden');
     $('headerTitle').textContent = p.title;
-    $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + info().formattedHebrew +
+    $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + prayerDayInfo(id).formattedHebrew +
       ' · ' + SiddurCalendar.gregLabel(currentDate(), location().tz) +
       ((viewDay || state.dateOverride) ? ' · יום אחר' : '');
     const displaySections = buildDisplaySections(p);
@@ -1541,7 +1572,7 @@
       '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer">הדפסה</button></div>' +
       insertionsBoxHtml(id);
     $('btnPrintPrayer').addEventListener('click', () => window.print());
-    const renderKey = [id, state.nusach, hebrewKeyOf(info()), state.showNikud ? 1 : 0,
+    const renderKey = [id, state.nusach, hebrewKeyOf(prayerDayInfo(id)), state.showNikud ? 1 : 0,
       state.showInstructions ? 1 : 0, Object.keys(state.edits).length, editMode ? 1 : 0].join('|');
     let html = prayerHtmlCache.get(renderKey);
     if (html == null) {

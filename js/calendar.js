@@ -338,6 +338,8 @@
       isElulSelichot,
       isErevRoshHashana,
       isErevYomKippur,
+      isRoshHashanah,
+      isYomKippur,
       isPurim,
       isShushanPurim,
       isTaanit,

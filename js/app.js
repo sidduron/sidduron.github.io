@@ -19,7 +19,7 @@
   };
   const APP_VERSION = '2.0.0';
   // תג בנייה: מצורף לכתובות קבצי הטקסט כדי ששום מטמון לא יגיש גרסה לא תואמת
-  const BUILD_TAG = 'v84';
+  const BUILD_TAG = 'v85';
   // תפילות שמשולבות בתוך תפילה אחרת ואינן מוצגות עוד ככרטיס נפרד
   const MERGED_INTO = { 'birkot-hashachar': ['shacharit', 'shacharit-shabbat'] };
   const isMerged = (id) => Object.prototype.hasOwnProperty.call(MERGED_INTO, id);
@@ -182,6 +182,35 @@
       }
     } catch (e) { /* ignore */ }
     return info();
+  }
+  // איזו תפילה מוגשת בפועל: תוכן התפילה הולך אחרי היום העברי שלה
+  function resolvePrayerForDay(id) {
+    const i = prayerDayInfo(id);
+    const has = (pid) => !!prayerById(pid);
+    // החג קודם לשבת: ראש השנה שחל בשבת נוהג כראש השנה, לא כשבת רגילה
+    const festival = [
+      [i.isRoshHashanah, 'rosh-hashana'],
+      [i.isYomKippur, 'yom-kippur'],
+      [i.isPesach, 'pesach'],
+      [i.isSukkot, 'sukkot'],
+      [i.isShavuot, 'shavuot'],
+      [i.isShminiAtzeret, 'shemini-atzeret']
+    ];
+    const pick = (fallback) => festival.find(([cond]) => cond) || [true, fallback];
+    const f = pick(null)[1];
+    const rules = {
+      'shacharit': [[i.isRoshHashanah, 'rosh-hashana-shacharit'], [i.isYomKippur, 'yom-kippur-shacharit'],
+        [f === 'pesach', 'pesach'], [f === 'sukkot', 'sukkot'], [f === 'shavuot', 'shavuot'],
+        [f === 'shemini-atzeret', 'shemini-atzeret'], [i.isShabbat, 'shacharit-shabbat']],
+      'mincha': [[i.isShabbat, 'mincha-shabbat']],
+      'arvit': [[i.isRoshHashanah, 'rosh-hashana-arvit'], [i.isYomKippur, 'yom-kippur-arvit'],
+        [f === 'pesach', 'pesach'], [f === 'sukkot', 'sukkot'], [f === 'shavuot', 'shavuot'],
+        [f === 'shemini-atzeret', 'shemini-atzeret'], [i.isShabbat, 'arvit-shabbat']]
+    };
+    const list = rules[id];
+    if (!list) return id;
+    for (const [cond, target] of list) if (cond && target && has(target)) return target;
+    return id;
   }
   // היום העברי של רגע נתון (כולל מעבר היום בשקיעה)
   function hebrewDayOfInstant(d) {
@@ -537,8 +566,8 @@
   }
 
   // תוספות להיום — רק מה שנאמר בתפילה הזאת, ולא תוספות של תפילה אחרת
-  function insertionsBoxHtml(prayerId) {
-    const i = prayerDayInfo(prayerId);
+  function insertionsBoxHtml(prayerId, dayInfo) {
+    const i = dayInfo || prayerDayInfo(prayerId);
     const t = data().getDynamicTokens(i, state.names), rows = [];
     const weekdayAmidah = ['shacharit', 'mincha', 'arvit', 'rosh-chodesh', 'fasts', 'tisha-bav',
       'rosh-hashana-shacharit', 'rosh-hashana-arvit', 'yom-kippur-shacharit', 'yom-kippur-arvit',
@@ -584,7 +613,8 @@
       if (prayerId === 'arvit') {
         if (i.omerDay > 0) rows.push(['ספירת העומר', i.omerText]);
         if (i.isBirkatHalevana) rows.push(['ברכת הלבנה', 'הערב זמן ברכת הלבנה (אם הלבנה נראית)']);
-        if (i.isShabbat) rows.push(['הבדלה', 'מוצאי שבת — אתה חוננתנו בתפילה, והבדלה בבית']);
+        // הבדלה נאמרת במוצאי שבת — כלומר בערבית של היום שאחרי השבת
+        if (i.dow === 0) rows.push(['הבדלה', 'מוצאי שבת — אתה חוננתנו בתפילה, והבדלה בבית']);
       }
       if (prayerId === 'mincha' && i.isTaanit)
         rows.push(['קריאת התורה', 'היום צום — קריאת התורה במנחה (ויחל)']);
@@ -1520,6 +1550,12 @@
       const host = MERGED_INTO[id].find((h) => prayerById(h));
       if (host) { openPrayer(host, sectionId, opts); return; }
     }
+    // תוכן התפילה לפי היום העברי שלה (ערבית בערב שבת = ערבית של שבת)
+    const forDay = resolvePrayerForDay(id);
+    if (forDay !== id) {
+      openPrayer(forDay, sectionId, Object.assign({}, opts, { dayInfo: prayerDayInfo(id) }));
+      return;
+    }
     if (!(opts && opts.skipTimeCheck) && maybeWarnPrayerTime(id, sectionId)) return;
     await ensurePrayerText(id);
     // תפילות שמשולבות כאן (למשל ברכות השחר בתוך שחרית) — הטקסט שלהן בקובץ נפרד
@@ -1531,7 +1567,8 @@
     $('prayerView').classList.remove('hidden');
     $('floatingToolbar').classList.remove('hidden');
     $('headerTitle').textContent = p.title;
-    $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + prayerDayInfo(id).formattedHebrew +
+    const viewDayInfo = (opts && opts.dayInfo) || prayerDayInfo(id);
+    $('headerSubtitle').textContent = NUSACHES[state.nusach].label + ' · ' + viewDayInfo.formattedHebrew +
       ' · ' + SiddurCalendar.gregLabel(currentDate(), location().tz) +
       ((viewDay || state.dateOverride) ? ' · יום אחר' : '');
     const displaySections = buildDisplaySections(p);
@@ -1570,7 +1607,7 @@
     $('prayerHeaderMeta').innerHTML = '<div class="prayer-meta-title">' + esc(p.title) + '</div>' +
       '<div class="prayer-meta-sub">' + esc(p.desc || '') + '</div>' +
       '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer">הדפסה</button></div>' +
-      insertionsBoxHtml(id);
+      insertionsBoxHtml(id, viewDayInfo);
     $('btnPrintPrayer').addEventListener('click', () => window.print());
     const renderKey = [id, state.nusach, hebrewKeyOf(prayerDayInfo(id)), state.showNikud ? 1 : 0,
       state.showInstructions ? 1 : 0, Object.keys(state.edits).length, editMode ? 1 : 0].join('|');

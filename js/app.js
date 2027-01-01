@@ -8,7 +8,7 @@
   const stripNikud = (s) => String(s || '').replace(/[֑-ׇ]/g, '');
   const plainOf = (html) => stripNikud(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
   const NUSACHES = {
-    edot: { label: 'עדות המזרח', file: './js/prayers-data.js',
+    edot: { label: 'עדות המזרח', file: './js/prayers-index.js',
       note: 'עדות המזרח: כיסוי מלא מהמקורות הפתוחים, כולל מחזורי ראש השנה ויום הכיפורים. חסרים ידועים: נוסח מלא של תיקון ליל שבועות, הושענות ובקשות.' },
     ashkenaz: { label: 'אשכנז', file: './js/data-ashkenaz.js',
       note: 'אשכנז: סידור, מחזורי ראש השנה ויום כיפור, סליחות ליטא ופולין, הגדה וקינות מהמקורות הפתוחים.' },
@@ -128,7 +128,10 @@
     } catch (e) { /* ignore */ }
     return sanitizeState(null);
   }
-  function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+  function saveState() {
+    prayerHtmlCache.clear();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
   function currentDate() {
     if (viewDay) {
       const d = new Date(viewDay.getTime());
@@ -174,6 +177,42 @@
   const data = () => (window.SiddurDataSets && window.SiddurDataSets[state.nusach]) ||
     (window.SiddurDataSets && window.SiddurDataSets.edot);
   const tokens = () => data().getDynamicTokens(info(), state.names);
+  // הטקסט של כל תפילה נטען לפי דרישה (קובץ נפרד לכל תפילה) — כדי שהדף הראשון ייטען מהר
+  const textLoading = new Map();
+  let allTextPromise = null;
+  function fillPrayerText(id) {
+    const p = prayerById(id);
+    const t = window.SIDDUR_TEXT && window.SIDDUR_TEXT[id];
+    if (!p || !t) return false;
+    p.sections.forEach((sec) => { if (!sec.text && t[sec.id] != null) sec.text = t[sec.id]; });
+    return p.sections.every((sec) => !!sec.text);
+  }
+  function ensurePrayerText(id) {
+    const p = prayerById(id);
+    if (!p) return Promise.resolve(false);
+    if (p.sections.every((sec) => !!sec.text)) return Promise.resolve(true);
+    if (fillPrayerText(id)) return Promise.resolve(true);
+    if (textLoading.has(id)) return textLoading.get(id);
+    const pr = new Promise((resolve) => {
+      const el = document.createElement('script');
+      el.src = './js/text/' + id + '.js';
+      el.onload = () => { const ok = fillPrayerText(id); searchIndex = null; resolve(ok); };
+      el.onerror = () => resolve(false);
+      document.head.appendChild(el);
+    });
+    textLoading.set(id, pr);
+    return pr;
+  }
+  function preloadAllText() {
+    if (allTextPromise) return allTextPromise;
+    allTextPromise = (async () => {
+      const ids = data() ? data().PRAYERS.map((p) => p.id) : [];
+      for (const id of ids) { await ensurePrayerText(id); }
+      searchIndex = null;
+      return true;
+    })();
+    return allTextPromise;
+  }
   const prayerById = (id) => data() ? data().PRAYERS.find((p) => p.id === id) : null;
   const editKey = (prayerId, sectionId) => state.nusach + ':' + prayerId + ':' + sectionId;
   const loadingNusachim = {};
@@ -237,12 +276,16 @@
     return String(html || '').replace(/\{\{([A-Z_]+)\}\}/g, (m, k) =>
       t[k] ? '<span class="prayer-insertion">' + esc(t[k]) + '</span>' : '');
   }
+  const sanitizeCache = new WeakMap();
+  const prayerHtmlCache = new Map();
   function renderSectionText(section, edit) {
     if (edit && typeof edit.text === 'string') {
       return applyTokens(edit.text.split(/\n{2,}/)
         .map((p) => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join(''));
     }
-    return applyTokens(sanitizeHtml(section.text));
+    let clean = sanitizeCache.get(section);
+    if (clean === undefined) { clean = sanitizeHtml(section.text); sanitizeCache.set(section, clean); }
+    return applyTokens(clean);
   }
   function stripNikudInDom(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -798,15 +841,23 @@
   }
   function shabbatTableHtml() {
     const table = SiddurCalendar.getShabbatTable(currentDate(), location().tz);
-    return table.sources.map((src) =>
-      '<article class="shabbat-card"><h3>לפי ' + esc(src.label) + '</h3>' +
-      '<table class="shabbat-table"><thead><tr><th>עיר</th><th>כניסה</th><th>יציאה</th><th>רבנו תם</th></tr></thead><tbody>' +
-      src.rows.map((r) => '<tr><th>' + esc(r.city) + '</th><td>' + esc(r.candle) + '</td><td>' +
-        esc(r.exit) + '</td><td>' + esc(r.rt) + '</td></tr>').join('') +
-      '</tbody></table>' +
-      '<p class="shabbat-note">' + esc(src.note) + ' הזמנים מחושבים לפי הקבועים של המקור; ייתכן הפרש של דקה — הטבלה הרשמית קובעת.</p>' +
-      '<div class="shabbat-links"><a class="shabbat-link" href="' + src.link + '" target="_blank" rel="noopener noreferrer">' +
-      esc('הטבלה הרשמית — ' + src.label) + ' ↗</a></div></article>').join('');
+    return table.sources.map((src) => {
+      const jer = src.rows.find((r) => r.city === 'ירושלים');
+      const forty = jer && jer.candle40 && jer.candle40 !== '--:--'
+        ? '<p class="shabbat-forty">בירושלים, לנוהגים 40 דקות: <b>' + esc(jer.candle40) + '</b></p>' : '';
+      const links = (src.links || []).map((l, k) =>
+        '<a class="shabbat-link' + (k === 0 ? ' primary' : '') + '" href="' + esc(l.url) +
+        '" target="_blank" rel="noopener noreferrer">' + esc(l.label) + ' ↗</a>').join('');
+      const rtTh = src.showRt ? '<th>רבנו תם</th>' : '';
+      const badge = src.modeLabel ? '<span class="shabbat-badge ' + (src.mode === 'bulletin' ? 'exact' : 'calc') + '">' + esc(src.modeLabel) + '</span>' : '';
+      return '<article class="shabbat-card"><h3>לפי ' + esc(src.label) + '</h3>' + badge +
+        '<table class="shabbat-table"><thead><tr><th>עיר</th><th>כניסה</th><th>יציאה</th>' + rtTh + '</tr></thead><tbody>' +
+        src.rows.map((r) => '<tr><th>' + esc(r.city) + '</th><td>' + esc(r.candle) + '</td><td>' +
+          esc(r.exit) + '</td>' + (src.showRt ? '<td>' + esc(r.rt) + '</td>' : '') + '</tr>').join('') +
+        '</tbody></table>' + forty +
+        '<p class="shabbat-note">' + esc(src.note) + '</p>' +
+        '<div class="shabbat-links">' + links + '</div></article>';
+    }).join('');
   }
 
   function renderHome() {
@@ -1193,7 +1244,7 @@
     content.insertBefore(wrap, content.firstChild);
   }
 
-  function openPrayer(id, sectionId, opts) {
+  async function openPrayer(id, sectionId, opts) {
     if (!(opts && opts.keepDay)) viewDay = null;
     if (!window.__siddurBackPushed) { history.pushState({ siddur: 'prayer' }, ''); window.__siddurBackPushed = true; }
     const p = prayerById(id);
@@ -1204,6 +1255,7 @@
       if (host) { openPrayer(host, sectionId, opts); return; }
     }
     if (!(opts && opts.skipTimeCheck) && maybeWarnPrayerTime(id, sectionId)) return;
+    await ensurePrayerText(id);
     currentPrayerId = id; closeDrawer();
     $('homeView').classList.add('hidden');
     $('prayerView').classList.remove('hidden');
@@ -1250,7 +1302,11 @@
       '<div class="prayer-meta-actions"><button class="secondary-btn" id="btnPrintPrayer">הדפסה</button></div>' +
       insertionsBoxHtml(id);
     $('btnPrintPrayer').addEventListener('click', () => window.print());
-    $('prayerContent').innerHTML = displaySections.map((s) => {
+    const renderKey = [id, state.nusach, hebrewKeyOf(info()), state.showNikud ? 1 : 0,
+      state.showInstructions ? 1 : 0, Object.keys(state.edits).length, editMode ? 1 : 0].join('|');
+    let html = prayerHtmlCache.get(renderKey);
+    if (html == null) {
+    html = displaySections.map((s) => {
       const edit = state.edits[editKey(p.id, s.id)];
       const instruction = edit && edit.instruction != null ? edit.instruction : s.instruction;
       return '<section class="prayer-section" id="sec-' + esc(s.id) + '">' +
@@ -1263,6 +1319,10 @@
         '<div class="prayer-text">' + renderSectionText(s, edit) + '</div>' +
         (s.source ? '<div class="source-note">מקור: ' + esc(s.source) + '</div>' : '') + '</section>';
     }).join('');
+    if (prayerHtmlCache.size > 12) prayerHtmlCache.clear();
+    prayerHtmlCache.set(renderKey, html);
+    }
+    $('prayerContent').innerHTML = html;
     applyInlineInsertions(id);
     renderTorahReading();
     if (!state.showNikud) stripNikudInDom($('prayerContent'));
@@ -1542,6 +1602,8 @@
     if (!data()) { state.nusach = 'edot'; await loadNusach('edot'); }
     Object.keys(window.SiddurDataSets || {}).forEach((k) => ensureExtras(window.SiddurDataSets[k]));
     applySettings(); renderHome();
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
+    idle(() => { preloadAllText().then(() => { if ($('homeSearchInput').value.trim().length >= 2) renderHome(); }); });
     lastHebrewKey = hebrewKeyOf(info());
     setInterval(liveTick, 20000);
     // מיקום אמיתי בהפעלה הראשונה (אם המשתמש לא בחר מיקום)
@@ -1567,7 +1629,10 @@
     }));
     let dt, ht;
     $('drawerSearchInput').addEventListener('input', () => { clearTimeout(dt); dt = setTimeout(renderDrawer, 200); });
-    $('homeSearchInput').addEventListener('input', () => { clearTimeout(ht); ht = setTimeout(renderHome, 200); });
+    $('homeSearchInput').addEventListener('input', () => {
+      clearTimeout(ht);
+      ht = setTimeout(() => { if (!allTextPromise) preloadAllText().then(renderHome); else renderHome(); }, 200);
+    });
     $('btnFontMinus').addEventListener('click', () => { state.fontSize = Math.max(14, state.fontSize - 2); saveState(); applySettings(); toast('גודל גופן: ' + state.fontSize + 'px'); });
     $('btnFontPlus').addEventListener('click', () => { state.fontSize = Math.min(48, state.fontSize + 2); saveState(); applySettings(); toast('גודל גופן: ' + state.fontSize + 'px'); });
     $('btnToggleNikud').addEventListener('click', () => {

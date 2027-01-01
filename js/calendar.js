@@ -434,10 +434,14 @@
     }).format(instant);
   }
 
+  const zmanimCache = new Map();
   function calculateZmanim(date, loc, opts) {
     const location = loc || DEFAULT_LOCATION;
     const tz = location.tz || 'Asia/Jerusalem';
     const civil = civilDateInTZ(date || new Date(), tz);
+    const ckey = ymdKey(civil) + '|' + location.lat + ',' + location.lon + '|' + tz + '|' + (location.elev || 0);
+    const cached = zmanimCache.get(ckey);
+    if (cached) return cached;
     const base = new Date(civil.getUTCFullYear(), civil.getUTCMonth(), civil.getUTCDate(), 12);
     const elevAdj = location.elev ? 0.0347 * Math.sqrt(Math.max(0, location.elev)) : 0;
     const sun = (zenith, rise) => calcSunTimeUTCMinutes(base, location.lat, location.lon, zenith, rise);
@@ -473,10 +477,13 @@
       ['tzais72', 'צאת הכוכבים (72 דק׳ / רבנו תם)', tzais72, false],
       ['chatzotNight', 'חצות הלילה', (sunrise != null && sunset != null) ? (sunset + sunrise + 1440) / 2 : null, false]
     ];
-    return rows.map(([id, name, mins, main]) => {
+    const out = rows.map(([id, name, mins, main]) => {
       const instant = instantFromUTCMinutes(civil, mins);
       return { id, name, time: formatInstant(instant, tz), instant, main };
     });
+    if (zmanimCache.size > 60) zmanimCache.clear();
+    zmanimCache.set(ckey, out);
+    return out;
   }
   function zmanimMap(date, loc) {
     const map = {};
@@ -640,59 +647,101 @@
   }
 
   // ---- זמני שבת לפי שני המקורות הרשמיים ----
-  // כיול: הזמנים נבדקו מול הטבלאות הרשמיות של הידברות (שבת פרשת שמות, 2.1.2027)
-  // ושל משכן שילה (שבת פרשת ויגש, 19.12.2026) — ארבע הערים המרכזיות, בדיוק של דקה.
-  // הידברות: הדלקה = שקיעה − 40 (ירושלים) / 30 (חיפה) / 18 (שאר הארץ), יציאה = 8.5° מעלות,
-  //           רבנו תם = 16.1° מעלות.
-  // משכן שילה: הדלקה = שקיעה − 40 / 30 / 20, יציאה = 8.5° מעלות, רבנו תם = 72 דקות אחרי השקיעה.
+  // כיול: הזמנים נבדקו מול הגיליונות של משכן שילה (גיליונות 1018, 1036, 1049, 1050 —
+  // קיץ, סוכות, טבת ושמות) ומול טבלת הידברות (שבת שמות 2.1.2027), ארבע הערים המרכזיות.
+  // משכן שילה (מהעלון עצמו): הדלקה = שקיעה − 20 דקות בכל הארץ (ויש נוהגים 40 בירושלים),
+  //   יציאה = 7.083° (שלושה כוכבים קטנים), רבנו תם = 16.1°; השקיעה מחושבת בגובה העיר.
+  // הידברות: הדלקה = שקיעה − 40 (ירושלים) / 30 (חיפה) / 18 (שאר הארץ), יציאה = 8.5°, רבנו תם = 16.1°.
   const SHABBAT_CITIES = [
-    ['ירושלים', 31.7767, 35.2345],
-    ['תל אביב', 32.0853, 34.7818],
-    ['חיפה', 32.7940, 34.9896],
-    ['באר שבע', 31.2518, 34.7913]
+    ['ירושלים', 31.7767, 35.2345, 800],
+    ['תל אביב', 32.0853, 34.7818, 20],
+    ['חיפה', 32.7940, 34.9896, 60],
+    ['באר שבע', 31.2518, 34.7913, 280]
   ];
   const SHABBAT_SOURCES = {
     mishkan: {
       id: 'mishkan', label: 'משכן שילה',
-      candle: { 'ירושלים': 40, 'תל אביב': 20, 'חיפה': 30, 'באר שבע': 20 },
-      candleRound: Math.round, exitRound: Math.round, rtDegrees: null, rtMinutes: 72,
-      note: 'הדלקת נרות 40 דקות לפני השקיעה בירושלים, 30 בחיפה, 20 בשאר הארץ; יציאה בצאת הכוכבים (8.5°); רבנו תם 72 דקות אחרי השקיעה.',
-      link: 'https://sites.google.com/view/mishkan-shilo/'
+      candle: { 'ירושלים': 20, 'תל אביב': 20, 'חיפה': 20, 'באר שבע': 20 },
+      candle40: { 'ירושלים': 40 },
+      exitDeg: 7.083, rtDeg: 16.1, showRt: false, useElev: true, safeBias: { candle: 2, exit: 2 },
+      note: 'לפי הגיליון השבועי של משכן שילה: הדלקת נרות 20 דקות לפני השקיעה (בירושלים יש נוהגים 40 דקות), יציאה בשלושה כוכבים (7.083°), שקיעה בגובה העיר. עמודת רבנו תם שבגיליון אינה מוצגת: בחורף היא מוקדמת בכ‑15 דקות מזו ש‑16.1° נותן, ובקיץ היא מתאימה ל‑16.1° — לא מצאתי כלל אחד שמשחזר את שני המקרים, ולכן איני ממציא מספר.',
+      links: [
+        { label: 'ארכיון הגיליונות — משכן שילה', url: 'https://sites.google.com/view/mishkan-shilo/' },
+        { label: 'עמותת משכן שילה', url: 'https://sites.google.com/view/mishkan-shilo/%D7%A2%D7%9E%D7%95%D7%AA%D7%AA-%D7%9E%D7%A9%D7%9B%D7%9F-%D7%A9%D7%99%D7%9C%D7%94' }
+      ]
     },
     hidabroot: {
       id: 'hidabroot', label: 'הידברות',
       candle: { 'ירושלים': 40, 'תל אביב': 18, 'חיפה': 30, 'באר שבע': 18 },
-      candleRound: Math.floor, exitRound: Math.ceil, rtDegrees: 16.1, rtMinutes: null,
-      note: 'הדלקת נרות 40 דקות לפני השקיעה בירושלים, 30 בחיפה, 18 בשאר הארץ; יציאה 8.5° מעלות; רבנו תם 16.1° מעלות.',
-      link: 'https://www.hidabroot.org/shabbat'
+      exitDeg: 8.5, rtDeg: 16.1, showRt: true, useElev: false,
+      note: 'הדלקת נרות 40 דקות לפני השקיעה בירושלים, 30 בחיפה, 18 בשאר הארץ; יציאה 8.5°; רבנו תם 16.1°.',
+      links: [
+        { label: 'זמני שבת — הידברות', url: 'https://www.hidabroot.org/shabbat' }
+      ]
     }
   };
+  const shabbatCache = new Map();
   function getShabbatTable(date, tz) {
     const zone = tz || 'Asia/Jerusalem';
     const civil = civilDateInTZ(date || new Date(), zone);
     const sat = addDaysUTC(civil, (6 - civil.getUTCDay() + 7) % 7);
+    const skey = ymdKey(sat) + '|' + zone;
+    const hitS = shabbatCache.get(skey);
+    if (hitS) return hitS;
     const fri = addDaysUTC(sat, -1);
     const base = (d) => new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12);
-    const sun = (d, lat, lon, zen, rise) => calcSunTimeUTCMinutes(base(d), lat, lon, zen, rise);
     const fmt = (d, m) => (m == null || Number.isNaN(m)) ? '--:--' : formatMinutesInTZ(d, m, zone);
+    const bulletin = (typeof window !== 'undefined' && window.SHABBAT_BULLETIN &&
+      window.SHABBAT_BULLETIN[ymdKey(sat)]) || null;
     const sources = Object.keys(SHABBAT_SOURCES).map((key) => {
       const src = SHABBAT_SOURCES[key];
-      const rows = SHABBAT_CITIES.map(([name, lat, lon]) => {
-        const ss = sun(fri, lat, lon, 90.833, false);
-        const exitM = sun(sat, lat, lon, 90 + 8.5, false);
-        const rtM = src.rtDegrees != null ? sun(sat, lat, lon, 90 + src.rtDegrees, false)
-          : (ss == null ? null : ss + src.rtMinutes);
-        const candleBase = ss == null ? null : src.candleRound(ss) - (src.candle[name] || 18);
+      if (key === 'mishkan' && bulletin && bulletin.cities) {
+        // ערכים מהגיליון עצמו — מדויקים, כולל עמודת רבנו תם
+        const rows = SHABBAT_CITIES.map(([name]) => {
+          const b = bulletin.cities[name] || {};
+          return {
+            city: name,
+            candle: b.candle || '--:--',
+            candle40: name === 'ירושלים' ? (bulletin.forty || null) : null,
+            exit: b.exit || '--:--',
+            rt: b.rt || '--:--'
+          };
+        });
+        return {
+          id: src.id, label: src.label, mode: 'bulletin', issue: bulletin.issue,
+          note: 'הזמנים הם כפי שפורסמו בגיליון משכן שילה מספר ' + bulletin.issue + ' — לא חישוב של האתר.',
+          modeLabel: 'מהגיליון עצמו · גיליון ' + bulletin.issue,
+          showRt: true, links: src.links || [], rows
+        };
+      }
+      const rows = SHABBAT_CITIES.map(([name, lat, lon, elev]) => {
+        const adj = (src.useElev && elev) ? 0.0347 * Math.sqrt(elev) : 0;   // תיקון גובה לשקיעה (רק במקור שמחשב כך)
+        const sun = (d, zen, rise) => calcSunTimeUTCMinutes(base(d), lat, lon, zen, rise);
+        const ss = sun(fri, 90.833 + adj, false);
+        const exitM = sun(sat, 90 + src.exitDeg + adj, false);
+        const rtM = sun(sat, 90 + src.rtDeg + adj, false);
+        const bias = src.safeBias || { candle: 0, exit: 0 };
+        const candleM = ss == null ? null : ss - (src.candle[name] || 18) - bias.candle;
+        const c40 = src.candle40 && src.candle40[name] && ss != null ? ss - src.candle40[name] - bias.candle : null;
         return {
           city: name,
-          candle: fmt(fri, candleBase),
-          exit: fmt(sat, exitM == null ? null : src.exitRound(exitM)),
-          rt: fmt(sat, rtM == null ? null : Math.ceil(rtM))
+          candle: fmt(fri, candleM == null ? null : Math.round(candleM)),
+          candle40: fmt(fri, c40 == null ? null : Math.round(c40)),
+          exit: fmt(sat, exitM == null ? null : Math.round(exitM + bias.exit)),
+          rt: fmt(sat, rtM == null ? null : Math.round(rtM))
         };
       });
-      return { id: src.id, label: src.label, note: src.note, link: src.link, rows };
+      const computedNote = src.id === 'mishkan'
+        ? src.note + ' הגיליון לשבוע זה טרם פורסם, ולכן הערכים מחושבים: ההדלקה מוקדמת ב־2 דקות והכניסה ליציאה מאוחרת ב־2 דקות מהחישוב, כדי לא להקדים את הכניסה ולא להקדים את היציאה מול מה שהגיליון יפרסם.'
+        : src.note;
+      return { id: src.id, label: src.label, mode: 'computed', note: computedNote,
+        modeLabel: src.id === 'mishkan' ? 'מחושב — הגיליון טרם פורסם' : '',
+        showRt: src.showRt !== false, links: src.links || [], rows };
     });
-    return { fridayDate: ymdKey(fri), shabbatDate: ymdKey(sat), sources };
+    const result = { fridayDate: ymdKey(fri), shabbatDate: ymdKey(sat), sources };
+    if (shabbatCache.size > 12) shabbatCache.clear();
+    shabbatCache.set(skey, result);
+    return result;
   }
 
   // תאריך לועזי לתצוגה — תמיד לפי התאריך האמיתי, גם כשמחשבים לפי היום העברי
@@ -707,17 +756,33 @@
   }
 
   // ---- שעון קיץ / חורף ----
+  const tzOffsetCache = new Map();
   function tzOffsetMinutes(date, tz) {
+    const key = Math.round(date.getTime() / 3600000) + '|' + tz;
+    const hit = tzOffsetCache.get(key);
+    if (hit !== undefined) return hit;
     const p = {};
     for (const x of new Intl.DateTimeFormat('en-US', {
       timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
       hour: '2-digit', minute: '2-digit', second: '2-digit'
     }).formatToParts(date)) p[x.type] = x.value;
-    return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) -
+    const off = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) -
       date.getTime()) / 60000);
+    if (tzOffsetCache.size > 4000) tzOffsetCache.clear();
+    tzOffsetCache.set(key, off);
+    return off;
   }
+  const dstCache = new Map();
   function getDstInfo(date, tz) {
     const zone = tz || 'Asia/Jerusalem';
+    const dkey = ymdKey(civilDateInTZ(date || new Date(), zone)) + '|' + zone;
+    if (dstCache.has(dkey)) return dstCache.get(dkey);
+    const res = computeDstInfo(date, zone);
+    if (dstCache.size > 400) dstCache.clear();
+    dstCache.set(dkey, res);
+    return res;
+  }
+  function computeDstInfo(date, zone) {
     const now = date || new Date();
     const y = now.getUTCFullYear(), offset = tzOffsetMinutes(now, zone);
     const standard = Math.min(

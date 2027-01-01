@@ -511,6 +511,8 @@ body {
 
 /* Prayer Sections */
 .prayer-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1109,6 +1111,7 @@ body.no-highlight-insertions .prayer-insertion {
 }
 
 @media print {
+  .prayer-section { content-visibility: visible; contain-intrinsic-size: none; }
   .app-header, .quick-nav, .floating-toolbar, .drawer, .backdrop, .prayer-nav-footer, .section-edit-btn, .edit-banner {
     display: none !important;
   }
@@ -1941,3 +1944,7 @@ body.bars-visible .reader-bar { top: calc(var(--header-h) + 4px); }
 /* הבאנר והסרגל "מציג יום אחר" יושבים מעל סרגל הקריאה, כדי שהסרגל הדביק לא יכסה אותם */
 .reader-bar { z-index: 90; }
 .prayer-time-banner.compact, .day-override-bar { position: static !important; z-index: 1; }
+
+.shabbat-badge { display:inline-block; margin:0 0 8px; padding:3px 10px; border-radius:999px; font-size:.78em; }
+.shabbat-badge.exact { background:rgba(80,200,120,.18); color:#7fe0a0; border:1px solid rgba(80,200,120,.45); }
+.shabbat-badge.calc { background:rgba(255,190,80,.14); color:#f0c674; border:1px solid rgba(255,190,80,.4); }

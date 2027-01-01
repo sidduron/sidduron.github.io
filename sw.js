@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sidduron-v80';
+const CACHE_NAME = 'sidduron-v82';
 const ASSETS = [
   './',
   './index.html',
@@ -85,11 +85,13 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
   const isCodeOrDoc =
     event.request.mode === 'navigate' ||
     /\.(html|js|css|json)$/i.test(url.pathname) ||
     url.pathname.endsWith('/');
 
+  // קוד ומסמכים: קודם רשת (כדי שעדכון באתר ייכנס מיד), ואם אין רשת — מהמטמון
   if (isCodeOrDoc) {
     event.respondWith(
       fetch(event.request)
@@ -100,14 +102,18 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+        .catch(() => caches.match(event.request, { ignoreSearch: true }).then((c) => {
+          if (c) return c;
+          if (event.request.mode === 'navigate') return caches.match('./index.html');
+          return new Response('', { status: 504, statusText: 'offline' });
+        }))
     );
     return;
   }
 
-  // Cache-First for static images/icons
+  // קבצים סטטיים: קודם מטמון (עם התעלמות מ-?v=), ואם אין — מהרשת
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(event.request)
         .then((res) => {

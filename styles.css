@@ -1954,3 +1954,16 @@ mark.search-hit {
   padding: 0 2px;
   box-shadow: 0 0 0 2px rgba(229, 190, 95, .35);
 }
+
+/* הודעת שגיאת טעינת טקסט */
+.load-error {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--danger, #d9534f);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 15px;
+}
+.load-error .link-btn { color: var(--accent); font-weight: 700; text-decoration: underline; }
+#appVersion { font-size: 13px; color: var(--text-muted); }

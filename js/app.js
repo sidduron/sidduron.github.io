@@ -18,6 +18,8 @@
       note: 'תימן בלדי: כל החומר הזמין במקורות הפתוחים (ויקיטקסט ותכלאל עץ חיים). חסרים במקור הפתוח: מוסף ומנחה של שבת, מוצאי שבת, ראש חודש, רגלים, פסח, שבועות, סליחות ויום הכיפורים — לא הומצא נוסח במקומם.' }
   };
   const APP_VERSION = '2.0.0';
+  // תג בנייה: מצורף לכתובות קבצי הטקסט כדי ששום מטמון לא יגיש גרסה לא תואמת
+  const BUILD_TAG = 'v82';
   // תפילות שמשולבות בתוך תפילה אחרת ואינן מוצגות עוד ככרטיס נפרד
   const MERGED_INTO = { 'birkot-hashachar': ['shacharit', 'shacharit-shabbat'] };
   const isMerged = (id) => Object.prototype.hasOwnProperty.call(MERGED_INTO, id);
@@ -153,7 +155,10 @@
     try {
       const z = SiddurCalendar.zmanimMap(now, location());
       if (z.sunset && now.getTime() >= z.sunset.instant.getTime()) {
-        return new Date(now.getTime() + 86400000);
+        // היום הבא לפי התאריך האזרחי (ולא הוספת 24 שעות, שקופצת יום שלם במעבר לשעון קיץ)
+        const tz = location().tz || 'Asia/Jerusalem';
+        const civil = SiddurCalendar.civilDateInTZ(now, tz);
+        return new Date(civil.getTime() + 86400000);
       }
     } catch (e) { /* ignore */ }
     return now;
@@ -197,7 +202,7 @@
     if (textLoading.has(id)) return textLoading.get(id);
     const pr = new Promise((resolve) => {
       const el = document.createElement('script');
-      el.src = './js/text/' + id + '.js';
+      el.src = './js/text/' + id + '.js?v=' + BUILD_TAG;
       el.onload = () => { const ok = fillPrayerText(id); searchIndex = null; resolve(ok); };
       el.onerror = () => resolve(false);
       document.head.appendChild(el);
@@ -205,11 +210,14 @@
     textLoading.set(id, pr);
     return pr;
   }
+  let textPreloadDone = false;
   function preloadAllText() {
     if (allTextPromise) return allTextPromise;
     allTextPromise = (async () => {
       const ids = data() ? data().PRAYERS.map((p) => p.id) : [];
       for (const id of ids) { await ensurePrayerText(id); }
+      textPreloadDone = true;
+      updateVersionLabel();
       searchIndex = null;
       return true;
     })();
@@ -321,6 +329,65 @@
       mark.scrollIntoView({ block: 'center', behavior: 'auto' });
       return;
     }
+  }
+  // הגנה: קטע שנשאר בלי טקסט — מנסים שוב מקובץ טקסט טרי, ואם לא עוזר מציגים הודעה במקום חלל ריק
+  const healing = new Set();
+  function healEmptySections(prayerId) {
+    const root = $('prayerContent');
+    if (!root) return;
+    const empties = () => [...root.querySelectorAll('.prayer-section')].filter((s) => {
+      const t = s.querySelector('.prayer-text');
+      return !t || t.textContent.trim().length < 2;
+    });
+    if (!empties().length) return;
+    if (healing.has(prayerId)) { showLoadError(); return; }
+    healing.add(prayerId);
+    const srcIds = [prayerId].concat(Object.keys(MERGED_INTO).filter((k) => MERGED_INTO[k].includes(prayerId)));
+    Promise.all(srcIds.map((sid) => new Promise((res) => {
+      const el = document.createElement('script');
+      el.src = './js/text/' + sid + '.js?v=' + BUILD_TAG + '-' + Date.now();
+      el.onload = () => res(true);
+      el.onerror = () => res(false);
+      document.head.appendChild(el);
+    }))).then(() => {
+      srcIds.forEach((sid) => { if (prayerById(sid)) fillPrayerText(sid); });
+      prayerHtmlCache.clear();
+      if (empties().length) { showLoadError(); return; }
+      openPrayer(prayerId, null, { skipTimeCheck: true, keepDay: true });
+    }).catch(() => showLoadError());
+    function showLoadError() {
+      empties().forEach((s) => {
+        let box = s.querySelector('.prayer-text');
+        if (!box) { box = document.createElement('div'); box.className = 'prayer-text'; s.appendChild(box); }
+        box.innerHTML = '<div class="load-error">הטקסט של הקטע לא נטען. ' +
+          '<button class="link-btn" data-reload-text="1">טען מחדש את הגרסה</button></div>';
+        const b = box.querySelector('[data-reload-text]');
+        if (b) b.addEventListener('click', () => forceReload());
+      });
+    }
+  }
+  // תג גרסה גלוי בהגדרות: גרסה, מטמון, וכמה קבצי טקסט נטענו בפועל
+  function updateVersionLabel() {
+    const av = $('appVersion');
+    if (!av) return;
+    const loaded = Object.keys(window.SIDDUR_TEXT || {}).length;
+    const total = 46;
+    let base = 'גרסה ' + APP_VERSION + ' (' + BUILD_TAG + ') · טקסט ' + loaded + '/' + total;
+    if (textPreloadDone && loaded < total) base += ' ⚠';
+    av.textContent = base;
+    caches.keys().then((keys) => {
+      const mine = keys.filter((k) => k.startsWith('sidduron-'));
+      av.textContent = base + (mine.length ? ' · מטמון ' + mine.join(',') : '');
+    }).catch(() => {});
+  }
+  async function forceReload() {
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    } catch (e) { /* ignore */ }
+    location.replace(location.pathname + '?v=' + Date.now());
   }
   function stripNikudInDom(root) {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -1125,6 +1192,10 @@
     setTimeout(fix, 350);
   }
   // ---- קטעי התפילה לתצוגה: איחוד ברכות השחר בתוך שחרית, מים אחרונים ראשון ----
+  function isTorahDayNow() {
+    const i = info();
+    return [1, 4, 6].includes(i.dow) || !!i.isRoshChodesh || !!i.isHoliday || !!i.isTaanit;
+  }
   function buildDisplaySections(p) {
     let merged = [];
     Object.keys(MERGED_INTO).forEach((srcId) => {
@@ -1139,6 +1210,10 @@
       });
     });
     let list = merged.concat(p.sections);
+    // אין קריאת תורה ביום שאינו שני/חמישי/שבת/חג/ר״ח/צום — לא מציגים את הקטע
+    if (!isTorahDayNow()) {
+      list = list.filter((s) => !/הוצאת ספר תורה|קריאת התורה/.test(s.title || ''));
+    }
     if (p.id === 'birkat-hamazon') {
       const water = list.filter((s) => /מים אחרונים/.test(s.title));
       if (water.length) list = water.concat(list.filter((s) => !/מים אחרונים/.test(s.title)));
@@ -1376,6 +1451,7 @@
     prayerHtmlCache.set(renderKey, html);
     }
     $('prayerContent').innerHTML = html;
+    healEmptySections(id);
     applyInlineInsertions(id);
     renderTorahReading();
     if (!state.showNikud) stripNikudInDom($('prayerContent'));
@@ -1659,6 +1735,9 @@
     idle(() => { preloadAllText().then(() => { if ($('homeSearchInput').value.trim().length >= 2) renderHome(); }); });
     lastHebrewKey = hebrewKeyOf(info());
     setInterval(liveTick, 20000);
+    updateVersionLabel();
+    const fu = $('btnForceUpdate');
+    if (fu) fu.addEventListener('click', forceReload);
     // מיקום אמיתי בהפעלה הראשונה (אם המשתמש לא בחר מיקום)
     if (!state.location && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition((pos) => {
@@ -1694,7 +1773,7 @@
     });
     $('btnEditMode').addEventListener('click', () => setEditMode(!editMode));
     $('btnExitEdit').addEventListener('click', () => setEditMode(false));
-    $('btnSettings').addEventListener('click', () => { applySettings(); $('settingsModal').classList.remove('hidden'); });
+    $('btnSettings').addEventListener('click', () => { applySettings(); updateVersionLabel(); $('settingsModal').classList.remove('hidden'); });
     $('btnCloseSettings').addEventListener('click', () => $('settingsModal').classList.add('hidden'));
     document.querySelectorAll('#themeSelector [data-theme]').forEach((b) =>
       b.addEventListener('click', () => { state.theme = b.dataset.theme; saveState(); applySettings(); }));
